@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.suriya.expensetracker.notificationtest"><application android:theme="@style/AppTheme" android:allowBackup="false"><activity android:name="com.suriya.expensetracker.NotificationIntegrationActivity" android:exported="true" /></application></manifest>

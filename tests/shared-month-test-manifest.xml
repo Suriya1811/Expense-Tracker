@@ -1,0 +1,1 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.suriya.expensetracker.monthtest20261130"><application android:label="Month test" android:allowBackup="false"><activity android:name="com.suriya.expensetracker.SharedMonthIntegrationActivity" android:exported="true" /></application></manifest>

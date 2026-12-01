@@ -13,6 +13,11 @@ public final class EmiScheduleTest {
         equal("year change",EmiSchedule.due(date(2026,12,5),1),date(2027,1,5));
         equal("remind two days before",EmiSchedule.reminderStart(date(2026,12,5)),EmiSchedule.day(date(2026,12,3)));
         equal("remind across months",EmiSchedule.reminderStart(date(2027,1,1)),EmiSchedule.day(date(2026,12,30)));
-        System.out.println("EMI calendar schedule and reminder dates: 7 passed");
+        Calendar month=Calendar.getInstance();month.setTimeInMillis(date(2025,12,1));
+        if(EmiSchedule.installmentForMonth(start,6,month)!=-1)throw new AssertionError("Before EMI starts");
+        for(int m=1;m<=6;m++){month.setTimeInMillis(date(2026,m,1));if(EmiSchedule.installmentForMonth(start,6,month)!=m-1)throw new AssertionError("Scheduled month "+m);}
+        month.setTimeInMillis(date(2026,7,1));if(EmiSchedule.installmentForMonth(start,6,month)!=-1)throw new AssertionError("EMI must end after June");
+        month.setTimeInMillis(date(2027,1,1));if(EmiSchedule.installmentForMonth(date(2026,12,15),2,month)!=1)throw new AssertionError("EMI across year end");
+        System.out.println("EMI due dates, reminders and scheduled month boundaries passed");
     }
 }

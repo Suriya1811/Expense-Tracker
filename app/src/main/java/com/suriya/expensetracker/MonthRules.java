@@ -11,6 +11,11 @@ final class MonthRules {
         if(!months.containsKey(year))months.put(year,new TreeSet<Integer>());
         months.get(year).add(month);
     }
+    static Calendar step(TreeMap<Integer,TreeSet<Integer>> months,Calendar selected,int direction){
+        int chosen=selected.get(Calendar.YEAR)*12+selected.get(Calendar.MONTH),candidate=direction<0?Integer.MIN_VALUE:Integer.MAX_VALUE;
+        for(java.util.Map.Entry<Integer,TreeSet<Integer>> year:months.entrySet())for(int m:year.getValue()){int value=year.getKey()*12+m;if(direction<0&&value<chosen&&value>candidate)candidate=value;if(direction>0&&value>chosen&&value<candidate)candidate=value;}
+        if(candidate==Integer.MIN_VALUE||candidate==Integer.MAX_VALUE)return null;Calendar result=Calendar.getInstance();result.clear();result.set(Math.floorDiv(candidate,12),Math.floorMod(candidate,12),1);return result;
+    }
     static boolean isCurrent(Calendar selected,Calendar now){
         return selected.get(Calendar.YEAR)==now.get(Calendar.YEAR)&&selected.get(Calendar.MONTH)==now.get(Calendar.MONTH);
     }
