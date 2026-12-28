@@ -20,6 +20,8 @@ public final class LockActivity extends Activity {
     private BroadcastReceiver screenOffReceiver;
     private boolean promptAttempted;
 
+    /* Text is set slightly smaller than the Android default for a compact, iOS-like layout; the phone's text size setting still applies. */
+    @Override protected void attachBaseContext(android.content.Context base){android.content.res.Configuration compact=new android.content.res.Configuration();compact.fontScale=base.getResources().getConfiguration().fontScale*0.9f;super.attachBaseContext(base.createConfigurationContext(compact));}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         authenticator=new DeviceAuthenticator(this);
@@ -28,7 +30,7 @@ public final class LockActivity extends Activity {
         boolean light=Appearance.isLight(getSharedPreferences("profile",MODE_PRIVATE),java.util.Calendar.getInstance());
         int fg=light?0xff171717:Color.WHITE;
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setGravity(Gravity.CENTER);page.setPadding(dp(28),dp(28),dp(28),dp(28));page.setBackgroundColor(light?Color.WHITE:Color.BLACK);
-        TextView title=label("Expense Tracker",26,fg);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);page.addView(title);
+        TextView title=label("Expense Tracker",26,fg);title.setTypeface(Fonts.bold(this));page.addView(title);
         TextView subtitle=label("Unlock to continue",15,fg);LinearLayout.LayoutParams sub=new LinearLayout.LayoutParams(-1,-2);sub.topMargin=dp(10);page.addView(subtitle,sub);
         TextView unlock=button("Unlock",light?0xffdddddd:0xffd0d0d0,0xff171717);LinearLayout.LayoutParams primary=new LinearLayout.LayoutParams(-1,dp(52));primary.topMargin=dp(24);page.addView(unlock,primary);
         TextView fallback=button("Use phone screen lock",light?0xffeeeeee:0xff303030,fg);LinearLayout.LayoutParams secondary=new LinearLayout.LayoutParams(-1,dp(52));secondary.topMargin=dp(8);page.addView(fallback,secondary);
@@ -49,5 +51,5 @@ public final class LockActivity extends Activity {
     @Override protected void onDestroy(){if(screenOffReceiver!=null)unregisterReceiver(screenOffReceiver);if(authenticator!=null)authenticator.cancel();super.onDestroy();}
     private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
     private TextView label(String value,int size,int color){TextView text=new TextView(this);text.setText(value);text.setTextSize(size);text.setTextColor(color);text.setGravity(Gravity.CENTER);return text;}
-    private TextView button(String value,int bg,int color){TextView text=label(value,14,color);text.setTypeface(Typeface.DEFAULT,Typeface.BOLD);GradientDrawable shape=new GradientDrawable();shape.setColor(bg);shape.setCornerRadius(dp(14));text.setBackground(shape);return text;}
+    private TextView button(String value,int bg,int color){TextView text=label(value,14,color);text.setTypeface(Fonts.bold(this));GradientDrawable shape=new GradientDrawable();shape.setColor(bg);shape.setCornerRadius(dp(14));text.setBackground(shape);return text;}
 }

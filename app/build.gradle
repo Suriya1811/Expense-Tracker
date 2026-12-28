@@ -7,8 +7,14 @@ android {
         applicationId 'com.suriya.expensetracker'
         minSdk 26
         targetSdk 36
-        versionCode 36
-        versionName '36.0'
+        versionCode 63
+        versionName '63.0'
     }
 }
 
+dependencies {
+    // Reads bank statement PDFs on the phone, including password-protected ones.
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    // Google's sign-in, used to read bank mails from Gmail after the user allows it.
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
+}

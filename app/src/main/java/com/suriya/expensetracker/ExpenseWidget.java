@@ -39,18 +39,15 @@ public final class ExpenseWidget extends AppWidgetProvider {
     static void updateAllNow(Context context){
         AppWidgetManager manager=AppWidgetManager.getInstance(context);int[] widgets=manager.getAppWidgetIds(new ComponentName(context,ExpenseWidget.class));if(widgets.length==0)return;
         Calendar start=Calendar.getInstance();start.set(Calendar.DAY_OF_MONTH,1);start.set(Calendar.HOUR_OF_DAY,0);start.set(Calendar.MINUTE,0);start.set(Calendar.SECOND,0);start.set(Calendar.MILLISECOND,0);Calendar end=(Calendar)start.clone();end.add(Calendar.MONTH,1);
-        long credit=0,debit=0,personal=0;boolean loaded=false;
+        long credit=0,debit=0;boolean loaded=false;
         try(Store store=new Store(context);Cursor c=store.getReadableDatabase().rawQuery("SELECT kind,COALESCE(SUM(amount),0) FROM transactions WHERE date>=? AND date<? GROUP BY kind",new String[]{""+start.getTimeInMillis(),""+end.getTimeInMillis()})){
-            while(c.moveToNext()){if("Income".equals(c.getString(0)))credit=c.getLong(1);else if("Expense".equals(c.getString(0)))debit=c.getLong(1);}String monthKey=new SimpleDateFormat("yyyy-MM",Locale.US).format(start.getTime());personal=store.personalSpent(start.getTimeInMillis(),end.getTimeInMillis(),monthKey);credit+=new SalarySettings(context,store).extraCredit(SalarySettings.period(start));loaded=true;
+            while(c.moveToNext()){if("Income".equals(c.getString(0)))credit=c.getLong(1);else if("Expense".equals(c.getString(0)))debit=c.getLong(1);}loaded=true;
         }catch(Exception ignored){/* Display an unavailable state rather than misleading zeroes. */}
-        android.content.SharedPreferences prefs=context.getSharedPreferences("profile",Context.MODE_PRIVATE);
-        String monthKey=new SimpleDateFormat("yyyy-MM",Locale.US).format(start.getTime());long limit=prefs.getLong("limit_"+monthKey,0);long net=credit-debit;
+        long net=credit-debit;
         for(int widget:widgets){
             RemoteViews views=new RemoteViews(context.getPackageName(),id(context,"layout","expense_widget"));
             views.setTextViewText(id(context,"id","widget_month"),new SimpleDateFormat("MMMM yyyy",Locale.ENGLISH).format(start.getTime()));
             views.setTextViewText(id(context,"id","widget_credit"),loaded?money(credit):"—");views.setTextViewText(id(context,"id","widget_debit"),loaded?money(debit):"—");views.setTextViewText(id(context,"id","widget_net"),loaded?(net<0?"−":"")+money(Math.abs(net)):"—");
-            String budget=!loaded?"Unable to load data":limit<=0?"No limit set":personal>=limit?(personal==limit?"Limit reached":"Over limit by "+money(personal-limit)):money(limit-personal)+" left of "+money(limit);
-            views.setTextViewText(id(context,"id","widget_limit"),budget);views.setProgressBar(id(context,"id","widget_progress"),100,loaded&&limit>0?(int)Math.min(100,(double)personal*100/limit):0,false);
             PendingIntent home=PendingIntent.getActivity(context,0,destination(context,ACTION_HOME),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             PendingIntent add=PendingIntent.getActivity(context,1,destination(context,ACTION_ADD),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             views.setOnClickPendingIntent(id(context,"id","widget_root"),home);views.setOnClickPendingIntent(id(context,"id","widget_add"),add);manager.updateAppWidget(widget,views);
