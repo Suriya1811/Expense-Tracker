@@ -15,34 +15,33 @@ final class TrackerRows {
     private LinearLayout group,openRow;private TextView dayTotal;private String day="";private long spent;private int shown;
     TrackerRows(MainActivity activity,Store database){a=activity;store=database;}
 
-    private TextView label(String value,int size,int color){TextView t=new TextView(a);t.setText(value);t.setTextSize(size);t.setTextColor(color);return t;}
+    private TextView label(String value,int size,int color){TextView t=new TextView(a);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Fonts.regular(a));t.setIncludeFontPadding(false);return t;}
     private GradientDrawable box(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(a.dp(radius));return d;}
 
     void add(LinearLayout list,long id,long amount,boolean income,String subtitle,String title,long date,boolean animate){
         boolean light=a.isLight();String key=new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date(date));
         if(!key.equals(day)){
             day=key;spent=0;LinearLayout header=new LinearLayout(a);header.setPadding(a.dp(14),a.dp(10),a.dp(14),a.dp(8));
-            TextView name=label(dayName(date),18,Tones.ink(light));name.setTypeface(Fonts.bold(a));header.addView(name,new LinearLayout.LayoutParams(0,-2,1));header.setBaselineAligned(true);
-            dayTotal=label("",12,Tones.muted(light));header.addView(dayTotal);list.addView(header);
-            group=a.column();group.setBackground(box(Tones.surface(light),22));group.setClipToOutline(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=a.dp(6);list.addView(group,p);
+            TextView name=label(dayName(date),18,Tones.ink(light));name.setTypeface(Fonts.bold(a));name.setLetterSpacing(-0.015f);header.addView(name,new LinearLayout.LayoutParams(0,-2,1));header.setBaselineAligned(true);
+            dayTotal=label("",13,Tones.muted(light));dayTotal.setFontFeatureSettings("tnum");header.addView(dayTotal);list.addView(header);
+            group=a.column();group.setBackground(box(Tones.surface(light),Look.CARD));group.setClipToOutline(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=a.dp(6);list.addView(group,p);
         }
         if(!income){spent+=amount;}dayTotal.setText(spent>0?"Spent "+a.money(spent):"");
 
         FrameLayout holder=new FrameLayout(a);
         TextView delete=label("Delete",13,0xffffffff);delete.setGravity(Gravity.CENTER);delete.setBackgroundColor(0xff7a302b);delete.setVisibility(View.INVISIBLE);delete.setOnClickListener(v->confirm(id,title));
         holder.addView(delete,new FrameLayout.LayoutParams(a.dp(86),-1,Gravity.RIGHT));
-        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(a.dp(14),a.dp(8),a.dp(14),a.dp(8));row.setBackgroundColor(Tones.surface(light));
-        String group_=subtitle.split(" · ")[0];int tint=income?0xff30d158:"Uncategorized".equals(group_)?0xff8e8e93:Tones.CATEGORY[Math.abs(group_.hashCode()%11)];
-        TextView avatar=label(a.categoryIcon(income?"Salary":group_),16,Tones.ink(light));avatar.setGravity(Gravity.CENTER);avatar.setIncludeFontPadding(false);avatar.setBackground(box((tint&0x00ffffff)|0x40000000,100));avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(avatar,new LinearLayout.LayoutParams(a.dp(36),a.dp(36)));
-        LinearLayout words=a.column();TextView heading=label(title,16,Tones.ink(light));heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(heading);
-        TextView detail=label(subtitle,13,Tones.muted(light));detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(detail);
+        LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(a.dp(14),a.dp(9),a.dp(12),a.dp(9));row.setMinimumHeight(a.dp(56));row.setBackgroundColor(Tones.surface(light));
+        String kind=income?"Salary":subtitle.split(" · ")[0];View avatar=new View(a);avatar.setBackground(CategoryIcons.tile(a,kind,CategoryIcons.color(kind),32));avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(avatar,new LinearLayout.LayoutParams(a.dp(32),a.dp(32)));
+        LinearLayout words=a.column();TextView heading=label(NameRules.show(title),15,Tones.ink(light));heading.setTypeface(Fonts.medium(a));heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(heading);
+        TextView detail=label(subtitle,13,Tones.muted(light));detail.setSingleLine(true);detail.setFontFeatureSettings("tnum");detail.setPadding(0,a.dp(4),0,0);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(detail);
         LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);
-        TextView value=label((income?"+":"−")+a.money(amount),16,a.accentColor(income?0xff70dba8:0xffff858c));value.setTypeface(Fonts.semibold(a));value.setSingleLine(true);value.setFontFeatureSettings("tnum");value.setGravity(Gravity.END);LinearLayout.LayoutParams valueLp=new LinearLayout.LayoutParams(-2,-2);valueLp.leftMargin=a.dp(10);row.addView(value,valueLp);
+        TextView value=label((income?"+":"−")+a.money(amount),15,a.accentColor(income?0xff70dba8:0xffff858c));value.setTypeface(Fonts.semibold(a));value.setSingleLine(true);value.setFontFeatureSettings("tnum");value.setGravity(Gravity.END);LinearLayout.LayoutParams valueLp=new LinearLayout.LayoutParams(-2,-2);valueLp.leftMargin=a.dp(10);row.addView(value,valueLp);
         holder.addView(row,new FrameLayout.LayoutParams(-1,-2));
         row.setClickable(true);row.setFocusable(true);row.setOnClickListener(v->{if(openRow!=null){close();return;}a.edit(id);});
         row.setOnLongClickListener(v->{confirm(id,title);return true;});
         swipe(row,delete);
-        if(group.getChildCount()>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams lineLp=new LinearLayout.LayoutParams(-1,1);lineLp.leftMargin=a.dp(62);lineLp.rightMargin=a.dp(14);group.addView(line,lineLp);}
+        if(group.getChildCount()>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams lineLp=new LinearLayout.LayoutParams(-1,1);lineLp.leftMargin=a.dp(58);lineLp.rightMargin=a.dp(14);group.addView(line,lineLp);}
         group.addView(holder);
         if(animate&&shown<9){holder.setAlpha(0);holder.setTranslationY(a.dp(14));holder.animate().alpha(1).translationY(0).setStartDelay(shown*45L).setDuration(300).start();}shown++;
     }
@@ -69,6 +68,6 @@ final class TrackerRows {
         });
     }
     private void confirm(long id,String title){
-        a.showStyled(new AlertDialog.Builder(a).setTitle("Delete transaction?").setMessage(title+" will be removed from your tracker.").setNegativeButton("Cancel",(d,w)->close()).setPositiveButton("Delete",(d,w)->{store.getWritableDatabase().delete("transactions","_id=?",new String[]{""+id});a.refresh();}));
+        a.showStyled(new AlertDialog.Builder(a).setTitle("Delete transaction?").setMessage(NameRules.show(title)+" will be removed from your tracker.").setNegativeButton("Cancel",(d,w)->close()).setPositiveButton("Delete",(d,w)->{store.getWritableDatabase().delete("transactions","_id=?",new String[]{""+id});a.refresh();}));
     }
 }

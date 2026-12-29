@@ -24,15 +24,14 @@ final class DuplicateReview {
     void show(LinearLayout into,Calendar month){content=into;start=month.getTimeInMillis();draw(month);}
     private void draw(Calendar month){
         boolean light=a.isLight();int ink=Tones.ink(light),muted=Tones.muted(light),accent=Tones.accent(light);content.removeAllViews();
-        LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);TextView heading=label("Duplicates",34,ink);heading.setTypeface(Fonts.bold(a));header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        TextView done=label("Close",15,accent);done.setPadding(a.dp(14),a.dp(12),0,a.dp(12));done.setOnClickListener(v->a.showHome());header.addView(done);content.addView(header);a.space(content,12);
+        a.pageHeader(content,"Duplicates",a::showHome);a.space(content,4);
         List<DuplicateRules.Pair> pairs=find(a,store,month);
         if(pairs.isEmpty()){a.space(content,60);TextView none=label("Nothing left to check",20,ink);none.setGravity(Gravity.CENTER);content.addView(none);return;}
         DuplicateRules.Pair pair=pairs.get(0);
         TextView step=label(pairs.size()+(pairs.size()==1?" pair":" pairs")+" to check. Is this one payment or two?",14,muted);content.addView(step);a.space(content,12);
         content.addView(card(pair.first));a.space(content,8);content.addView(card(pair.second));a.space(content,18);
-        TextView one=button("One payment, keep one",accent,0xffffffff);content.addView(one,new LinearLayout.LayoutParams(-1,a.dp(50)));a.space(content,8);
-        TextView two=button("Two payments, keep both",Tones.raised(light),accent);content.addView(two,new LinearLayout.LayoutParams(-1,a.dp(50)));a.space(content,10);
+        TextView one=button("One payment, keep one",light?Look.NAVY:0xff2f5f9e,0xffffffff);content.addView(one,new LinearLayout.LayoutParams(-1,a.dp(50)));a.space(content,8);
+        TextView two=button("Two payments, keep both",light?Look.SOFT:Tones.raised(false),accent);content.addView(two,new LinearLayout.LayoutParams(-1,a.dp(50)));a.space(content,10);
         TextView note=label("Keeping one removes the other entry. Its category and time are carried over if the kept one has none.",12,muted);note.setGravity(Gravity.CENTER);content.addView(note);
         one.setOnClickListener(v->{merge(pair,month);ExpenseWidget.requestUpdate(a);draw(month);});
         two.setOnClickListener(v->{SharedPreferences prefs=a.getSharedPreferences("profile",Context.MODE_PRIVATE);Set<String> kept=new HashSet<>(prefs.getStringSet(KEPT,Collections.emptySet()));kept.add(pair.key());prefs.edit().putStringSet(KEPT,kept).apply();draw(month);});
@@ -46,8 +45,8 @@ final class DuplicateReview {
     }
     private boolean categorized(DuplicateRules.Entry e){try(Cursor c=store.getReadableDatabase().rawQuery("SELECT category FROM transactions WHERE _id=?",new String[]{""+e.id})){return c.moveToFirst()&&!"Uncategorized".equalsIgnoreCase(c.getString(0));}}
     private View card(DuplicateRules.Entry e){
-        boolean light=a.isLight();int ink=Tones.ink(light),muted=Tones.muted(light);LinearLayout card=a.column();card.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));card.setBackground(box(Tones.surface(light),18));
-        LinearLayout top=new LinearLayout(a);TextView title=label(e.title,16,ink);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        boolean light=a.isLight();int ink=Tones.ink(light),muted=Tones.muted(light);LinearLayout card=a.column();card.setPadding(a.dp(16),a.dp(14),a.dp(16),a.dp(14));card.setBackground(box(Tones.surface(light),Look.CARD));
+        LinearLayout top=new LinearLayout(a);TextView title=label(NameRules.show(e.title),16,ink);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView amount=label(a.money(e.amount),17,ink);amount.setTypeface(Fonts.semibold(a));amount.setPadding(a.dp(10),0,0,0);top.addView(amount);card.addView(top);
         Date date=new Date(e.date);String when=new SimpleDateFormat("EEE, d MMM",Locale.ENGLISH).format(date)+(e.timed?" · "+new SimpleDateFormat("h:mm a",Locale.ENGLISH).format(date):"");
         card.addView(label(when,13,muted));

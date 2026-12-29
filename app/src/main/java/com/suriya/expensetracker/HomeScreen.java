@@ -24,41 +24,53 @@ final class HomeScreen {
     private TextView semi(String value,int size,int color){TextView t=label(value,size,color);t.setTypeface(Fonts.semibold(a));return t;}
     private TextView strong(String value,int size,int color){TextView t=label(value,size,color);t.setTypeface(Fonts.bold(a));t.setSingleLine(true);t.setFontFeatureSettings("tnum");return t;}
     private GradientDrawable box(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(a.dp(radius));return d;}
-    private LinearLayout card(){LinearLayout l=a.column();l.setPadding(a.dp(18),a.dp(18),a.dp(18),a.dp(18));l.setBackground(box(Tones.surface(a.isLight()),22));return l;}
-    private void add(LinearLayout content,View view,int gap){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=a.dp(gap);content.addView(view,p);
-        view.setAlpha(0);view.setTranslationY(a.dp(16));view.animate().alpha(1).translationY(0).setStartDelay(content.getChildCount()*60L).setDuration(380).setInterpolator(new DecelerateInterpolator()).start();}
-    private TextView section(LinearLayout content,String title){TextView t=strong(title,22,Tones.ink(a.isLight()));t.setPadding(a.dp(2),a.dp(12),0,a.dp(2));add(content,t,8);return t;}
+    private LinearLayout card(){LinearLayout l=a.column();l.setPadding(a.dp(16),a.dp(16),a.dp(16),a.dp(16));l.setBackground(box(Tones.surface(a.isLight()),Look.CARD));return l;}
+    private void add(LinearLayout content,View view,int gap){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=a.dp(gap);content.addView(view,p);}
+    private TextView section(LinearLayout content,String title){TextView t=strong(title,20,Tones.ink(a.isLight()));t.setLetterSpacing(-0.015f);t.setPadding(a.dp(4),a.dp(8),0,0);add(content,t,8);return t;}
 
     void build(LinearLayout content){
         boolean light=a.isLight();int ink=Tones.ink(light),muted=Tones.muted(light),accent=Tones.accent(light);first=true;opened=null;
 
-        LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(strong("Home",34,ink),new LinearLayout.LayoutParams(0,-2,1));
-        avatar=semi("",15,0xffffffff);avatar.setGravity(Gravity.CENTER);GradientDrawable circle=box(0xff7d8cc4,22);avatar.setBackground(circle);avatar.setContentDescription("Profile");avatar.setOnClickListener(v->a.showProfile());header.addView(avatar,new LinearLayout.LayoutParams(a.dp(42),a.dp(42)));add(content,header,12);
+        content.setPadding(a.dp(Look.SIDE),a.dp(12),a.dp(Look.SIDE),a.dp(12));
+        LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles=a.column();LinearLayout brand=new LinearLayout(a);brand.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(a);logo.setImageResource(R.drawable.app_logo_premium);logo.setBackground(box(Look.NAVY,6));logo.setClipToOutline(true);brand.addView(logo,new LinearLayout.LayoutParams(a.dp(20),a.dp(20)));
+        TextView product=label("Expense Tracker",14,ink);product.setTypeface(Fonts.medium(a));product.setPadding(a.dp(8),0,0,0);brand.addView(product);titles.addView(brand);
+        TextView title=label("Home",32,ink);title.setTypeface(Fonts.display(a));title.setLetterSpacing(-0.02f);title.setIncludeFontPadding(false);title.setPadding(0,a.dp(4),0,0);titles.addView(title);header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        avatar=semi("",15,0xffffffff);avatar.setGravity(Gravity.CENTER);avatar.setBackground(box(light?Look.NAVY:0xff2f5f9e,100));avatar.setContentDescription("Profile");Look.pressable(avatar,a::showProfile);header.addView(avatar,new LinearLayout.LayoutParams(a.dp(40),a.dp(40)));add(content,header,Look.GAP);
 
         LinearLayout period=new LinearLayout(a);a.overviewMonth=a.trackerButton("",false);a.overviewYear=a.trackerButton("",false);
-        period.addView(a.overviewMonth,new LinearLayout.LayoutParams(a.dp(128),a.dp(40)));LinearLayout.LayoutParams yearLp=new LinearLayout.LayoutParams(a.dp(92),a.dp(40));yearLp.leftMargin=a.dp(8);period.addView(a.overviewYear,yearLp);
-        a.overviewMonth.setOnClickListener(v->a.chooseOverviewMonth());a.overviewYear.setOnClickListener(v->a.chooseOverviewYear());add(content,period,14);
+        for(TextView chip:new TextView[]{a.overviewMonth,a.overviewYear}){chip.setTextSize(14);chip.setBackground(box(Tones.surface(light),100));chip.setMinWidth(a.dp(84));chip.setPadding(a.dp(14),0,a.dp(14),0);}
+        period.addView(a.overviewMonth,new LinearLayout.LayoutParams(-2,a.dp(36)));LinearLayout.LayoutParams yearLp=new LinearLayout.LayoutParams(-2,a.dp(36));yearLp.leftMargin=a.dp(8);period.addView(a.overviewYear,yearLp);
+        a.overviewMonth.setOnClickListener(v->a.chooseOverviewMonth());a.overviewYear.setOnClickListener(v->a.chooseOverviewYear());add(content,period,Look.GAP);
 
-        LinearLayout hero=card();caption=semi("Left this month",15,accent);hero.addView(caption);a.space(hero,4);
-        balance=strong("",40,ink);balance.setAutoSizeTextTypeUniformWithConfiguration(22,40,1,android.util.TypedValue.COMPLEX_UNIT_SP);hero.addView(balance,new LinearLayout.LayoutParams(-1,a.dp(52)));a.space(hero,10);
-        progress=new ProgressLine(a,a.accentColor(0xff70dba8),a.accentColor(0xffff858c));hero.addView(progress,new LinearLayout.LayoutParams(-1,a.dp(8)));a.space(hero,10);
-        note=label("",13,muted);hero.addView(note);a.space(hero,14);
-        View rule=new View(a);rule.setBackgroundColor(Tones.line(light));hero.addView(rule,new LinearLayout.LayoutParams(-1,1));a.space(hero,14);
+        int white=0xffffffff,soft=Look.ON_NAVY_SOFT;
+        LinearLayout hero=card();hero.setBackground(Look.feature(a));caption=label("Left this month",13,soft);hero.addView(caption);
+        balance=strong("",36,white);balance.setTypeface(Fonts.display(a));balance.setFontFeatureSettings("tnum");balance.setAutoSizeTextTypeUniformWithConfiguration(22,36,1,android.util.TypedValue.COMPLEX_UNIT_SP);hero.addView(balance,new LinearLayout.LayoutParams(-1,a.dp(48)));a.space(hero,8);
+        progress=new ProgressLine(a,0xff7ee2a8,0xffff9aa0);hero.addView(progress,new LinearLayout.LayoutParams(-1,a.dp(6)));a.space(hero,8);
+        note=label("",13,soft);hero.addView(note);a.space(hero,12);
+        View rule=new View(a);rule.setBackgroundColor(0x26ffffff);hero.addView(rule,new LinearLayout.LayoutParams(-1,1));a.space(hero,12);
         LinearLayout tiles=new LinearLayout(a);LinearLayout in=a.column(),out=a.column();
-        in.addView(label("Received",15,muted));received=strong("",20,a.accentColor(0xff70dba8));in.addView(received);receivedCount=label("",13,muted);in.addView(receivedCount);
-        out.addView(label("Spent",15,muted));spent=strong("",20,a.accentColor(0xffff858c));out.addView(spent);spentCount=label("",13,muted);out.addView(spentCount);
+        in.addView(label("Received",13,soft));received=strong("",22,white);received.setTypeface(Fonts.semibold(a));received.setFontFeatureSettings("tnum");in.addView(received);receivedCount=label("",12,soft);in.addView(receivedCount);
+        out.addView(label("Spent",13,soft));spent=strong("",22,white);spent.setTypeface(Fonts.semibold(a));spent.setFontFeatureSettings("tnum");out.addView(spent);spentCount=label("",12,soft);out.addView(spentCount);
         tiles.addView(in,new LinearLayout.LayoutParams(0,-2,1));tiles.addView(out,new LinearLayout.LayoutParams(0,-2,1));hero.addView(tiles);
-        salary=label("",13,muted);salary.setPadding(0,a.dp(12),0,0);hero.addView(salary);
-        empty=label("No transactions yet for this month",13,muted);empty.setPadding(0,a.dp(8),0,0);hero.addView(empty);add(content,hero,12);
+        salary=label("",13,soft);salary.setPadding(0,a.dp(12),0,0);hero.addView(salary);
+        empty=label("No transactions yet for this month",13,soft);empty.setPadding(0,a.dp(8),0,0);hero.addView(empty);add(content,hero,Look.GAP);
 
-        sortBanner=new LinearLayout(a);sortBanner.setGravity(Gravity.CENTER_VERTICAL);sortBanner.setPadding(a.dp(18),a.dp(14),a.dp(14),a.dp(14));sortBanner.setBackground(box(Tones.surface(light),22));
+        LinearLayout actions=new LinearLayout(a);actions.setClipChildren(false);
+        action(actions,R.drawable.ic_iq_plus,"Add",()->a.edit(-1));
+        action(actions,R.drawable.ic_iq_mail,"Sync Gmail",()->{if(MailAccount.address(a).isEmpty())a.mailAccount().connect();else a.mailAccount().sync(true);});
+        action(actions,R.drawable.ic_row_sms,"Import SMS",a::scanSms);
+        action(actions,R.drawable.ic_iq_docs,"Import PDF",a::chooseStatement);
+        add(content,actions,Look.GAP);
+
+        sortBanner=new LinearLayout(a);sortBanner.setGravity(Gravity.CENTER_VERTICAL);sortBanner.setPadding(a.dp(16),a.dp(12),a.dp(12),a.dp(12));sortBanner.setBackground(box(Tones.surface(light),Look.CARD));
         LinearLayout words=a.column();sortTitle=semi("",17,ink);sortDetail=label("",13,muted);words.addView(sortTitle);words.addView(sortDetail);sortBanner.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-        TextView review=semi("Review",15,accent);review.setGravity(Gravity.CENTER);review.setBackground(box(Tones.raised(light),100));sortBanner.addView(review,new LinearLayout.LayoutParams(a.dp(86),a.dp(36)));
+        TextView review=semi("Review",14,accent);review.setGravity(Gravity.CENTER);review.setBackground(box(light?Look.SOFT:Tones.raised(false),100));sortBanner.addView(review,new LinearLayout.LayoutParams(a.dp(86),a.dp(36)));
         sortBanner.setClickable(true);sortBanner.setFocusable(true);sortBanner.setOnClickListener(v->a.showQuickSort());add(content,sortBanner,12);
 
-        duplicateBanner=new LinearLayout(a);duplicateBanner.setGravity(Gravity.CENTER_VERTICAL);duplicateBanner.setPadding(a.dp(18),a.dp(14),a.dp(14),a.dp(14));duplicateBanner.setBackground(box(Tones.surface(light),22));
+        duplicateBanner=new LinearLayout(a);duplicateBanner.setGravity(Gravity.CENTER_VERTICAL);duplicateBanner.setPadding(a.dp(16),a.dp(12),a.dp(12),a.dp(12));duplicateBanner.setBackground(box(Tones.surface(light),Look.CARD));
         LinearLayout about=a.column();duplicateTitle=semi("",17,ink);about.addView(duplicateTitle);about.addView(label("Same amount from two sources",13,muted));duplicateBanner.addView(about,new LinearLayout.LayoutParams(0,-2,1));
-        TextView check=semi("Check",15,accent);check.setGravity(Gravity.CENTER);check.setBackground(box(Tones.raised(light),100));duplicateBanner.addView(check,new LinearLayout.LayoutParams(a.dp(86),a.dp(36)));
+        TextView check=semi("Check",15,accent);check.setGravity(Gravity.CENTER);check.setBackground(box(light?Look.SOFT:Tones.raised(false),100));duplicateBanner.addView(check,new LinearLayout.LayoutParams(a.dp(86),a.dp(36)));
         duplicateBanner.setClickable(true);duplicateBanner.setFocusable(true);duplicateBanner.setOnClickListener(v->a.showDuplicates());duplicateBanner.setVisibility(View.GONE);add(content,duplicateBanner,12);
 
         section(content,"Where it went");
@@ -69,6 +81,13 @@ final class HomeScreen {
         section(content,"Trends");
         LinearLayout trend=card();trend.addView(semi("Six months of spending",15,Tones.ORANGE));trendNote=label("",13,muted);trend.addView(trendNote);a.space(trend,16);
         bars=new LinearLayout(a);bars.setGravity(Gravity.BOTTOM);trend.addView(bars,new LinearLayout.LayoutParams(-1,a.dp(140)));add(content,trend,12);
+    }
+
+    private void action(LinearLayout row,int icon,String name,Runnable run){
+        LinearLayout tile=a.column();tile.setGravity(Gravity.CENTER);tile.setBackground(box(Tones.surface(a.isLight()),Look.CARD));
+        ImageView image=new ImageView(a);image.setImageResource(icon);image.setImageTintList(android.content.res.ColorStateList.valueOf(Tones.accent(a.isLight())));tile.addView(image,new LinearLayout.LayoutParams(a.dp(24),a.dp(24)));
+        TextView word=label(name,12,Tones.ink(a.isLight()));word.setTypeface(Fonts.medium(a));word.setGravity(Gravity.CENTER);word.setSingleLine(true);word.setPadding(a.dp(2),a.dp(8),a.dp(2),0);tile.addView(word);
+        LinearLayout.LayoutParams place=new LinearLayout.LayoutParams(0,a.dp(78),1);if(row.getChildCount()>0)place.leftMargin=a.dp(8);row.addView(tile,place);Look.pressable(tile,run);
     }
 
     void update(Calendar month,String chartBank){
@@ -114,13 +133,13 @@ final class HomeScreen {
         int chosen=opened==null?-1:names.indexOf(opened);ring.set(values,total,chosen,chosen<0?"Total spent":opened,a.money(chosen<0?total:values.get(chosen)),first);
         for(int i=0;i<names.size();i++){
             final String name=names.get(i);int color=small(values.get(i),total)?OTHER:Tones.CATEGORY[i%Tones.CATEGORY.length];boolean open=name.equals(opened);
-            if(i>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,1);p.leftMargin=a.dp(48);categories.addView(line,p);}
+            if(i>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,1);p.leftMargin=a.dp(44);categories.addView(line,p);}
             LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView dot=label(a.categoryIcon(name),16,0xffffffff);dot.setGravity(Gravity.CENTER);dot.setBackground(box((color&0x00ffffff)|0x55000000,100));dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(dot,new LinearLayout.LayoutParams(a.dp(36),a.dp(36)));
-            LinearLayout words=a.column();TextView title=label(name,17,ink);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(title);words.addView(label(Math.round(values.get(i)*100.0/total)+"% of spending",13,muted));
-            LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);row.addView(semi(a.money(values.get(i)),17,ink));
+            View dot=new View(a);dot.setBackground(CategoryIcons.tile(a,name,color,32));dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(dot,new LinearLayout.LayoutParams(a.dp(32),a.dp(32)));
+            LinearLayout words=a.column();TextView title=label(name,16,ink);title.setTypeface(Fonts.medium(a));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(title);words.addView(label(Math.round(values.get(i)*100.0/total)+"% of spending",13,muted));
+            LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);row.addView(semi(a.money(values.get(i)),16,ink));
             row.setClickable(true);row.setFocusable(true);row.setContentDescription(name+", "+a.money(values.get(i))+(open?", expanded":""));
-            row.setOnClickListener(v->{opened=open?null:name;updateCategories(start,end,chartBank);});categories.addView(row,new LinearLayout.LayoutParams(-1,a.dp(62)));
+            row.setOnClickListener(v->{opened=open?null:name;updateCategories(start,end,chartBank);});categories.addView(row,new LinearLayout.LayoutParams(-1,a.dp(56)));
             if(open)addPayments(name,start,end,chartBank);
         }
     }
@@ -128,7 +147,7 @@ final class HomeScreen {
         boolean light=a.isLight();LinearLayout inside=a.column();inside.setPadding(a.dp(14),a.dp(4),a.dp(14),a.dp(4));inside.setBackground(box(Tones.raised(light),14));
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date FROM transactions WHERE kind='Expense' AND category=? AND date>=? AND date<? AND (? = '1' OR bank=?) ORDER BY amount DESC LIMIT 8",new String[]{category,""+start,""+end,chartBank==null?"1":"0",chartBank==null?"":chartBank})){
             while(c.moveToNext()){final long id=c.getLong(0);LinearLayout line=new LinearLayout(a);line.setGravity(Gravity.CENTER_VERTICAL);
-                TextView title=label(c.getString(1)+" · "+new SimpleDateFormat("d MMM",Locale.ENGLISH).format(new Date(c.getLong(3))),15,Tones.muted(light));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                TextView title=label(NameRules.show(c.getString(1))+" · "+new SimpleDateFormat("d MMM",Locale.ENGLISH).format(new Date(c.getLong(3))),15,Tones.muted(light));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 line.addView(title,new LinearLayout.LayoutParams(0,-2,1));line.addView(label("  "+a.money(c.getLong(2)),15,Tones.ink(light)));line.setOnClickListener(v->a.edit(id));inside.addView(line,new LinearLayout.LayoutParams(-1,a.dp(44)));}
         }
         categories.addView(inside);inside.setAlpha(0);inside.animate().alpha(1).setDuration(220).start();

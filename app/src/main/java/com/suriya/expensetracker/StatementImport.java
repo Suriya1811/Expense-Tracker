@@ -59,7 +59,7 @@ final class StatementImport {
     }
     private void choose(StatementRules.Statement statement,List<StatementRules.Match> matches,List<StatementRules.Match> near,int added){
         String[] labels=new String[near.size()];boolean[] separate=new boolean[near.size()];SimpleDateFormat date=new SimpleDateFormat("dd MMM",Locale.ENGLISH);
-        for(int i=0;i<labels.length;i++){StatementRules.Match m=near.get(i);labels[i]=date.format(new Date(m.row.date))+" · "+a.money(m.row.amount)+" · "+m.row.title+"\nApp has one on "+date.format(new Date(m.entry.date));}
+        for(int i=0;i<labels.length;i++){StatementRules.Match m=near.get(i);labels[i]=date.format(new Date(m.row.date))+" · "+a.money(m.row.amount)+" · "+NameRules.show(m.row.title)+"\nApp has one on "+date.format(new Date(m.entry.date));}
         a.showStyled(new AlertDialog.Builder(a).setTitle("Tick any that are separate payments").setMultiChoiceItems(labels,separate,(d,i,checked)->separate[i]=checked).setNegativeButton("Cancel",null)
             .setPositiveButton("Import",(d,w)->{int extra=0;for(int i=0;i<separate.length;i++)if(separate[i]){near.get(i).state=StatementRules.State.NEW;near.get(i).entry=null;extra++;}save(statement,matches,added+extra);}));
     }

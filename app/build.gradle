@@ -7,8 +7,8 @@ android {
         applicationId 'com.suriya.expensetracker'
         minSdk 26
         targetSdk 36
-        versionCode 63
-        versionName '63.0'
+        versionCode 76
+        versionName '76.0'
     }
 }
 
