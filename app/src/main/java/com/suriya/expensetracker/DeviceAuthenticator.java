@@ -33,7 +33,7 @@ final class DeviceAuthenticator {
         showCredential(request);
     }
     private void showCredential(long request){
-        try{KeyguardManager manager=(KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE);Intent intent=manager.createConfirmDeviceCredentialIntent("Expense Tracker","Confirm your phone's screen lock");if(intent==null){complete(request,false,"Phone screen lock is unavailable.");return;}waitingForCredential=true;activity.startActivityForResult(intent,REQUEST_DEVICE_CREDENTIAL);}
+        try{KeyguardManager manager=(KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE);Intent intent=manager.createConfirmDeviceCredentialIntent("Paylog","Confirm your phone's screen lock");if(intent==null){complete(request,false,"Phone screen lock is unavailable.");return;}waitingForCredential=true;activity.startActivityForResult(intent,REQUEST_DEVICE_CREDENTIAL);}
         catch(Exception error){waitingForCredential=false;complete(request,false,"Phone screen lock is unavailable.");}
     }
     boolean onActivityResult(int request,int result){if(request!=REQUEST_DEVICE_CREDENTIAL)return false;if(waitingForCredential){waitingForCredential=false;complete(generation,result==Activity.RESULT_OK,result==Activity.RESULT_OK?"":"Authentication cancelled.");}return true;}
@@ -41,7 +41,7 @@ final class DeviceAuthenticator {
     private void complete(long request,boolean success,String message){if(request!=generation)return;Callback result=callback;callback=null;cancellation=null;if(result!=null)result.completed(success,message);}
     private static final class Api28 {
         static void show(DeviceAuthenticator owner,long request){
-            android.hardware.biometrics.BiometricPrompt.Builder builder=new android.hardware.biometrics.BiometricPrompt.Builder(owner.activity).setTitle("Unlock Expense Tracker").setSubtitle("Use your phone's authentication");
+            android.hardware.biometrics.BiometricPrompt.Builder builder=new android.hardware.biometrics.BiometricPrompt.Builder(owner.activity).setTitle("Unlock Paylog").setSubtitle("Use your phone's authentication");
             if(Build.VERSION.SDK_INT>=30)Api30.configure(builder);
             else if(Build.VERSION.SDK_INT>=29)Api29.configure(builder);
             else builder.setNegativeButton("Cancel",owner.activity.getMainExecutor(),(dialog,which)->owner.complete(request,false,"Authentication cancelled."));

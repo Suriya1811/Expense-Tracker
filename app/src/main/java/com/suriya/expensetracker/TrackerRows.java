@@ -12,7 +12,7 @@ import java.util.*;
 /** Tracker list grouped by day. Tap a row to edit it; swipe it left to reveal Delete. */
 final class TrackerRows {
     private final MainActivity a;private final Store store;
-    private LinearLayout group,openRow;private TextView dayTotal;private String day="";private long spent;private int shown;
+    private LinearLayout group,openRow;private TextView dayTotal;private String day="";private long spent;Set<Long> own=Collections.emptySet();String note="";
     TrackerRows(MainActivity activity,Store database){a=activity;store=database;}
 
     private TextView label(String value,int size,int color){TextView t=new TextView(a);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Fonts.regular(a));t.setIncludeFontPadding(false);return t;}
@@ -26,15 +26,16 @@ final class TrackerRows {
             dayTotal=label("",13,Tones.muted(light));dayTotal.setFontFeatureSettings("tnum");header.addView(dayTotal);list.addView(header);
             group=a.column();group.setBackground(box(Tones.surface(light),Look.CARD));group.setClipToOutline(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=a.dp(6);list.addView(group,p);
         }
-        if(!income){spent+=amount;}dayTotal.setText(spent>0?"Spent "+a.money(spent):"");
+        if(!income&&!own.contains(id)){spent+=amount;}dayTotal.setText(spent>0?"Spent "+a.money(spent):"");
 
         FrameLayout holder=new FrameLayout(a);
         TextView delete=label("Delete",13,0xffffffff);delete.setGravity(Gravity.CENTER);delete.setBackgroundColor(0xff7a302b);delete.setVisibility(View.INVISIBLE);delete.setOnClickListener(v->confirm(id,title));
         holder.addView(delete,new FrameLayout.LayoutParams(a.dp(86),-1,Gravity.RIGHT));
         LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(a.dp(14),a.dp(9),a.dp(12),a.dp(9));row.setMinimumHeight(a.dp(56));row.setBackgroundColor(Tones.surface(light));
-        String kind=income?"Salary":subtitle.split(" · ")[0];View avatar=new View(a);avatar.setBackground(CategoryIcons.tile(a,kind,CategoryIcons.color(kind),32));avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(avatar,new LinearLayout.LayoutParams(a.dp(32),a.dp(32)));
+        String kind=own.contains(id)?"Transfers":income?"Salary":subtitle.split(" · ")[0];View avatar=new View(a);avatar.setBackground(CategoryIcons.tile(a,kind,CategoryIcons.color(kind),32));avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(avatar,new LinearLayout.LayoutParams(a.dp(32),a.dp(32)));
         LinearLayout words=a.column();TextView heading=label(NameRules.show(title),15,Tones.ink(light));heading.setTypeface(Fonts.medium(a));heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(heading);
         TextView detail=label(subtitle,13,Tones.muted(light));detail.setSingleLine(true);detail.setFontFeatureSettings("tnum");detail.setPadding(0,a.dp(4),0,0);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(detail);
+        if(!note.isEmpty()){TextView memo=label(note,13,Tones.accent(light));memo.setSingleLine(true);memo.setEllipsize(android.text.TextUtils.TruncateAt.END);memo.setPadding(0,a.dp(3),0,0);words.addView(memo);}
         LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);
         TextView value=label((income?"+":"−")+a.money(amount),15,a.accentColor(income?0xff70dba8:0xffff858c));value.setTypeface(Fonts.semibold(a));value.setSingleLine(true);value.setFontFeatureSettings("tnum");value.setGravity(Gravity.END);LinearLayout.LayoutParams valueLp=new LinearLayout.LayoutParams(-2,-2);valueLp.leftMargin=a.dp(10);row.addView(value,valueLp);
         holder.addView(row,new FrameLayout.LayoutParams(-1,-2));
@@ -43,7 +44,6 @@ final class TrackerRows {
         swipe(row,delete);
         if(group.getChildCount()>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams lineLp=new LinearLayout.LayoutParams(-1,1);lineLp.leftMargin=a.dp(58);lineLp.rightMargin=a.dp(14);group.addView(line,lineLp);}
         group.addView(holder);
-        if(animate&&shown<9){holder.setAlpha(0);holder.setTranslationY(a.dp(14));holder.animate().alpha(1).translationY(0).setStartDelay(shown*45L).setDuration(300).start();}shown++;
     }
     private String dayName(long date){
         Calendar now=Calendar.getInstance(),then=Calendar.getInstance();then.setTimeInMillis(date);String text=new SimpleDateFormat("d MMM",Locale.ENGLISH).format(new Date(date));

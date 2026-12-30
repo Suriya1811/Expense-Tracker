@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/note_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:textSize="16sp" android:textStyle="bold" />
+            <TextView android:id="@+id/note_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:textAppearance="@android:style/TextAppearance.Material.Notification" android:textSize="12sp" android:alpha="0.7" />
+        </LinearLayout>
+        <TextView android:id="@+id/note_button" android:layout_width="wrap_content" android:layout_height="30dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:gravity="center" android:includeFontPadding="false" android:background="@drawable/notification_button" android:textColor="#FFFFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    </LinearLayout>
+    <ProgressBar android:id="@+id/note_progress" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="10dp" android:visibility="gone" android:progressDrawable="@drawable/notification_progress" />
+</LinearLayout>

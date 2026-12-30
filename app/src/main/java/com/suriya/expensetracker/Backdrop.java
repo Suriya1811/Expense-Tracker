@@ -13,7 +13,8 @@ final class Backdrop extends FrameLayout {
     @Override protected void dispatchDraw(Canvas canvas){
         if(Build.VERSION.SDK_INT<31||!canvas.isHardwareAccelerated()){super.dispatchDraw(canvas);return;}
         RenderNode node=(RenderNode)picture;node.setPosition(0,0,getWidth(),getHeight());RecordingCanvas on=node.beginRecording();
-        try{super.dispatchDraw(on);}finally{node.endRecording();}
+        /* The background goes in too: without it, text lying straight on it would show sharp through the glass. */
+        try{if(getBackground()!=null)getBackground().draw(on);super.dispatchDraw(on);}finally{node.endRecording();}
         canvas.drawRenderNode(node);
     }
 }

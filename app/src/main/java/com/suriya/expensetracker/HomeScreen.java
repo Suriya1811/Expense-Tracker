@@ -11,12 +11,13 @@ import android.widget.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/** The Home screen: large title, balance card, payments to sort, category ring and six month trend. */
+/** The Home screen: large title, balance card, payments to sort, category ring. */
 final class HomeScreen {
     private final MainActivity a;private final Store store;
-    private TextView avatar,caption,balance,note,received,receivedCount,spent,spentCount,salary,empty,sortTitle,sortDetail,trendNote,duplicateTitle;
-    private ProgressLine progress;private LinearLayout duplicateBanner,sortBanner,categories,bars;private Ring ring;
-    private String opened=null;private long shownBalance,shownReceived,shownSpent;private boolean first=true;private ValueAnimator counter;
+    private TextView avatar,caption,balance,received,spent,empty,sortTitle,sortDetail,duplicateTitle;
+    private LinearLayout banks;
+    private Set<Long> own=new HashSet<>();private LinearLayout duplicateBanner,sortBanner,categories;private Ring ring;
+    private String opened=null,picked=null;private LinearLayout recent;private boolean exact;private long shownBalance,shownReceived,shownSpent;private boolean first=true;private ValueAnimator counter;
 
     HomeScreen(MainActivity activity,Store database){a=activity;store=database;}
 
@@ -33,35 +34,27 @@ final class HomeScreen {
 
         content.setPadding(a.dp(Look.SIDE),a.dp(12),a.dp(Look.SIDE),a.dp(12));
         LinearLayout header=new LinearLayout(a);header.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout titles=a.column();LinearLayout brand=new LinearLayout(a);brand.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(a);logo.setImageResource(R.drawable.app_logo_premium);logo.setBackground(box(Look.NAVY,6));logo.setClipToOutline(true);brand.addView(logo,new LinearLayout.LayoutParams(a.dp(20),a.dp(20)));
-        TextView product=label("Expense Tracker",14,ink);product.setTypeface(Fonts.medium(a));product.setPadding(a.dp(8),0,0,0);brand.addView(product);titles.addView(brand);
-        TextView title=label("Home",32,ink);title.setTypeface(Fonts.display(a));title.setLetterSpacing(-0.02f);title.setIncludeFontPadding(false);title.setPadding(0,a.dp(4),0,0);titles.addView(title);header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        avatar=semi("",15,0xffffffff);avatar.setGravity(Gravity.CENTER);avatar.setBackground(box(light?Look.NAVY:0xff2f5f9e,100));avatar.setContentDescription("Profile");Look.pressable(avatar,a::showProfile);header.addView(avatar,new LinearLayout.LayoutParams(a.dp(40),a.dp(40)));add(content,header,Look.GAP);
+        LinearLayout brand=new LinearLayout(a);brand.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(a);logo.setImageResource(R.drawable.app_logo_premium);logo.setBackground(box(Look.NAVY,8));logo.setClipToOutline(true);brand.addView(logo,new LinearLayout.LayoutParams(a.dp(30),a.dp(30)));
+        TextView product=label("Paylog",32,ink);product.setTypeface(Fonts.display(a));product.setLetterSpacing(-0.02f);product.setIncludeFontPadding(false);product.setSingleLine(true);product.setGravity(Gravity.CENTER_VERTICAL);product.setPadding(a.dp(8),0,a.dp(6),0);
+        /* A long month name leaves less room, so the name shrinks a little and never wraps. */
+        product.setAutoSizeTextTypeUniformWithConfiguration(20,32,1,android.util.TypedValue.COMPLEX_UNIT_SP);brand.addView(product,new LinearLayout.LayoutParams(0,a.dp(44),1));header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        avatar=semi("",15,0xffffffff);avatar.setGravity(Gravity.CENTER);avatar.setBackground(box(light?Look.NAVY:0xff2f5f9e,100));avatar.setContentDescription("Profile");Look.pressable(avatar,a::showProfile);
 
         LinearLayout period=new LinearLayout(a);a.overviewMonth=a.trackerButton("",false);a.overviewYear=a.trackerButton("",false);
-        for(TextView chip:new TextView[]{a.overviewMonth,a.overviewYear}){chip.setTextSize(14);chip.setBackground(box(Tones.surface(light),100));chip.setMinWidth(a.dp(84));chip.setPadding(a.dp(14),0,a.dp(14),0);}
-        period.addView(a.overviewMonth,new LinearLayout.LayoutParams(-2,a.dp(36)));LinearLayout.LayoutParams yearLp=new LinearLayout.LayoutParams(-2,a.dp(36));yearLp.leftMargin=a.dp(8);period.addView(a.overviewYear,yearLp);
-        a.overviewMonth.setOnClickListener(v->a.chooseOverviewMonth());a.overviewYear.setOnClickListener(v->a.chooseOverviewYear());add(content,period,Look.GAP);
+        for(TextView chip:new TextView[]{a.overviewMonth,a.overviewYear}){chip.setTextSize(14);chip.setBackground(box(Tones.surface(light),100));chip.setMinWidth(0);chip.setMinimumWidth(0);chip.setSingleLine(true);chip.setPadding(a.dp(12),0,a.dp(12),0);}
+        period.addView(a.overviewMonth,new LinearLayout.LayoutParams(-2,a.dp(36)));LinearLayout.LayoutParams yearLp=new LinearLayout.LayoutParams(-2,a.dp(36));yearLp.leftMargin=a.dp(6);period.addView(a.overviewYear,yearLp);
+        a.overviewMonth.setOnClickListener(v->a.chooseOverviewMonth());a.overviewYear.setOnClickListener(v->a.chooseOverviewYear());
+        header.addView(period,new LinearLayout.LayoutParams(-2,-2));LinearLayout.LayoutParams face=new LinearLayout.LayoutParams(a.dp(40),a.dp(40));face.leftMargin=a.dp(8);header.addView(avatar,face);add(content,header,Look.GAP);
 
         int white=0xffffffff,soft=Look.ON_NAVY_SOFT;
-        LinearLayout hero=card();hero.setBackground(Look.feature(a));caption=label("Left this month",13,soft);hero.addView(caption);
-        balance=strong("",36,white);balance.setTypeface(Fonts.display(a));balance.setFontFeatureSettings("tnum");balance.setAutoSizeTextTypeUniformWithConfiguration(22,36,1,android.util.TypedValue.COMPLEX_UNIT_SP);hero.addView(balance,new LinearLayout.LayoutParams(-1,a.dp(48)));a.space(hero,8);
-        progress=new ProgressLine(a,0xff7ee2a8,0xffff9aa0);hero.addView(progress,new LinearLayout.LayoutParams(-1,a.dp(6)));a.space(hero,8);
-        note=label("",13,soft);hero.addView(note);a.space(hero,12);
+        /* What is in the banks now comes first; the chosen month follows below the line. */
+        LinearLayout hero=card();hero.setBackground(Look.feature(a));hero.setPadding(a.dp(20),a.dp(18),a.dp(20),a.dp(16));caption=label("",13,soft);hero.addView(caption);
+        balance=strong("",36,white);balance.setTypeface(Fonts.display(a));balance.setFontFeatureSettings("tnum");balance.setAutoSizeTextTypeUniformWithConfiguration(22,36,1,android.util.TypedValue.COMPLEX_UNIT_SP);hero.addView(balance,new LinearLayout.LayoutParams(-1,a.dp(48)));
+        banks=new LinearLayout(a);LinearLayout.LayoutParams chipsLp=new LinearLayout.LayoutParams(-1,-2);chipsLp.topMargin=a.dp(6);hero.addView(banks,chipsLp);a.space(hero,16);
         View rule=new View(a);rule.setBackgroundColor(0x26ffffff);hero.addView(rule,new LinearLayout.LayoutParams(-1,1));a.space(hero,12);
-        LinearLayout tiles=new LinearLayout(a);LinearLayout in=a.column(),out=a.column();
-        in.addView(label("Received",13,soft));received=strong("",22,white);received.setTypeface(Fonts.semibold(a));received.setFontFeatureSettings("tnum");in.addView(received);receivedCount=label("",12,soft);in.addView(receivedCount);
-        out.addView(label("Spent",13,soft));spent=strong("",22,white);spent.setTypeface(Fonts.semibold(a));spent.setFontFeatureSettings("tnum");out.addView(spent);spentCount=label("",12,soft);out.addView(spentCount);
-        tiles.addView(in,new LinearLayout.LayoutParams(0,-2,1));tiles.addView(out,new LinearLayout.LayoutParams(0,-2,1));hero.addView(tiles);
-        salary=label("",13,soft);salary.setPadding(0,a.dp(12),0,0);hero.addView(salary);
+        received=monthLine(hero,"Received",Look.ON_NAVY_GOOD);spent=monthLine(hero,"Spent",Look.ON_NAVY_BAD);
         empty=label("No transactions yet for this month",13,soft);empty.setPadding(0,a.dp(8),0,0);hero.addView(empty);add(content,hero,Look.GAP);
 
-        LinearLayout actions=new LinearLayout(a);actions.setClipChildren(false);
-        action(actions,R.drawable.ic_iq_plus,"Add",()->a.edit(-1));
-        action(actions,R.drawable.ic_iq_mail,"Sync Gmail",()->{if(MailAccount.address(a).isEmpty())a.mailAccount().connect();else a.mailAccount().sync(true);});
-        action(actions,R.drawable.ic_row_sms,"Import SMS",a::scanSms);
-        action(actions,R.drawable.ic_iq_docs,"Import PDF",a::chooseStatement);
-        add(content,actions,Look.GAP);
 
         sortBanner=new LinearLayout(a);sortBanner.setGravity(Gravity.CENTER_VERTICAL);sortBanner.setPadding(a.dp(16),a.dp(12),a.dp(12),a.dp(12));sortBanner.setBackground(box(Tones.surface(light),Look.CARD));
         LinearLayout words=a.column();sortTitle=semi("",17,ink);sortDetail=label("",13,muted);words.addView(sortTitle);words.addView(sortDetail);sortBanner.addView(words,new LinearLayout.LayoutParams(0,-2,1));
@@ -78,40 +71,71 @@ final class HomeScreen {
         a.chartBankFilter=a.trackerButton("",false);a.chartBankFilter.setOnClickListener(v->a.chooseBankFilter(true));top.addView(a.chartBankFilter,new LinearLayout.LayoutParams(a.dp(124),a.dp(36)));where.addView(top);a.space(where,6);
         ring=new Ring(a);where.addView(ring,new LinearLayout.LayoutParams(-1,a.dp(210)));a.space(where,8);categories=a.column();where.addView(categories);add(content,where,12);
 
-        section(content,"Trends");
-        LinearLayout trend=card();trend.addView(semi("Six months of spending",15,Tones.ORANGE));trendNote=label("",13,muted);trend.addView(trendNote);a.space(trend,16);
-        bars=new LinearLayout(a);bars.setGravity(Gravity.BOTTOM);trend.addView(bars,new LinearLayout.LayoutParams(-1,a.dp(140)));add(content,trend,12);
+        recent=a.column();content.addView(recent);
     }
 
-    private void action(LinearLayout row,int icon,String name,Runnable run){
-        LinearLayout tile=a.column();tile.setGravity(Gravity.CENTER);tile.setBackground(box(Tones.surface(a.isLight()),Look.CARD));
-        ImageView image=new ImageView(a);image.setImageResource(icon);image.setImageTintList(android.content.res.ColorStateList.valueOf(Tones.accent(a.isLight())));tile.addView(image,new LinearLayout.LayoutParams(a.dp(24),a.dp(24)));
-        TextView word=label(name,12,Tones.ink(a.isLight()));word.setTypeface(Fonts.medium(a));word.setGravity(Gravity.CENTER);word.setSingleLine(true);word.setPadding(a.dp(2),a.dp(8),a.dp(2),0);tile.addView(word);
-        LinearLayout.LayoutParams place=new LinearLayout.LayoutParams(0,a.dp(78),1);if(row.getChildCount()>0)place.leftMargin=a.dp(8);row.addView(tile,place);Look.pressable(tile,run);
+    private TextView monthLine(LinearLayout into,String name,int color){
+        LinearLayout line=new LinearLayout(a);line.setGravity(Gravity.CENTER_VERTICAL);line.addView(label(name,14,Look.ON_NAVY_SOFT),new LinearLayout.LayoutParams(0,-2,1));
+        TextView amount=strong("",17,color);amount.setTypeface(Fonts.semibold(a));line.addView(amount);into.addView(line,new LinearLayout.LayoutParams(-1,a.dp(30)));return amount;
+    }
+
+    /** "Spent · 172 transactions", the count quieter than the word. */
+    private void countBeside(TextView amount,String name,int count){
+        TextView word=(TextView)((LinearLayout)amount.getParent()).getChildAt(0);
+        android.text.SpannableString text=new android.text.SpannableString(name+" · "+count+(count==1?" transaction":" transactions"));
+        text.setSpan(new android.text.style.ForegroundColorSpan(Look.ON_NAVY_SOFT),name.length(),text.length(),0);text.setSpan(new android.text.style.RelativeSizeSpan(0.88f),name.length(),text.length(),0);
+        word.setTextColor(0xffffffff);word.setSingleLine(true);word.setEllipsize(android.text.TextUtils.TruncateAt.END);word.setText(text);
+    }
+
+    /** A pill for each bank with a balance entered; returns their total, or null when none is entered. */
+    private Long showBanks(){
+        banks.removeAllViews();long total=0;
+        for(String bank:BankBalance.BANKS){
+            Long value=BankBalance.of(a,store,bank);if(value==null)continue;total+=value;
+            TextView pill=label(bank+"  "+BankBalance.show(a,value),13,value<0?Look.ON_NAVY_BAD:0xffffffff);pill.setTypeface(Fonts.medium(a));pill.setFontFeatureSettings("tnum");pill.setBackground(box(0x1fffffff,100));pill.setPadding(a.dp(12),a.dp(6),a.dp(12),a.dp(6));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);if(banks.getChildCount()>0)lp.leftMargin=a.dp(8);banks.addView(pill,lp);
+        }
+        banks.setVisibility(banks.getChildCount()==0?View.GONE:View.VISIBLE);return banks.getChildCount()==0?null:total;
     }
 
     void update(Calendar month,String chartBank){
         long start=month.getTimeInMillis();Calendar end=(Calendar)month.clone();end.add(Calendar.MONTH,1);
         long income=0,expense=0,unsorted=0;int credits=0,debits=0,unsortedCount=0;
-        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT amount,kind,category FROM transactions WHERE date>=? AND date<?",new String[]{""+start,""+end.getTimeInMillis()})){
+        own=Transfers.ids(a,store);
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT amount,kind,category FROM transactions WHERE date>=? AND date<?"+Transfers.skip(own),new String[]{""+start,""+end.getTimeInMillis()})){
             while(c.moveToNext()){long amount=c.getLong(0);if("Income".equals(c.getString(1))){income+=amount;credits++;}else{expense+=amount;debits++;if("Uncategorized".equalsIgnoreCase(c.getString(2))){unsorted+=amount;unsortedCount++;}}}
         }
         String person=a.getSharedPreferences("profile",Context.MODE_PRIVATE).getString("name","").trim();StringBuilder initials=new StringBuilder();for(String part:person.split("\\s+"))if(!part.isEmpty()&&initials.length()<2)initials.append(part.substring(0,1).toUpperCase(Locale.ROOT));avatar.setText(initials.length()==0?"?":initials.toString());
-        long net=income-expense;caption.setText(net<0?"Overspent":"Left this month");
-        count(net,income,expense);
-        receivedCount.setText(credits+(credits==1?" transaction":" transactions"));spentCount.setText(debits+(debits==1?" transaction":" transactions"));
-        long share=income>0?Math.round(expense*100.0/income):expense>0?100:0;progress.set(share/100f);
-        Calendar now=Calendar.getInstance();boolean current=MonthRules.isCurrent(month,now);int days=current?now.get(Calendar.DAY_OF_MONTH):month.getActualMaximum(Calendar.DAY_OF_MONTH);
-        String text=income>0?share+"% spent":expense>0?"Nothing received yet":"Nothing received or spent yet";
-        int left=month.getActualMaximum(Calendar.DAY_OF_MONTH)-now.get(Calendar.DAY_OF_MONTH)+1;
-        if(current&&net>0)text+=" · "+left+(left==1?" day":" days")+" left · "+a.money(net/left)+" a day";else if(expense>0)text+=" · "+a.money(expense/days)+" a day on average";
-        note.setText(text);
+        long net=income-expense;
+        /* A balance is what the banks hold today, so only the current month shows it; a past month shows what it left. */
+        boolean current=MonthRules.isCurrent(month,Calendar.getInstance());Long total=current?showBanks():null;banks.setVisibility(total==null?View.GONE:View.VISIBLE);String name=new SimpleDateFormat("MMMM",Locale.ENGLISH).format(month.getTime());
+        long headline=total!=null?total:net;caption.setText(total!=null?"In your banks":net<0?"Overspent in "+name:"Left in "+name);
+        caption.setTextColor(headline<0?Look.ON_NAVY_BAD:Look.ON_NAVY_SOFT);
+        exact=total!=null;count(headline,income,expense);
+        countBeside(received,"Received",credits);countBeside(spent,"Spent",debits);
         empty.setVisibility(credits+debits==0?View.VISIBLE:View.GONE);
-        SalarySettings setting=new SalarySettings(a,store);String period=SalarySettings.period(month);boolean active=setting.source(period)!=null;salary.setVisibility(active?View.VISIBLE:View.GONE);
-        if(active)salary.setText(setting.linkedId(period)<0?"Salary · No matching credit this month":"Salary in Tracker · "+a.money(setting.linkedAmount(period)));
-        sortBanner.setVisibility(unsortedCount>0?View.VISIBLE:View.GONE);sortTitle.setText(unsortedCount+(unsortedCount==1?" payment to sort":" payments to sort"));sortDetail.setText(a.money(unsorted)+" uncategorized");
+        sortBanner.setVisibility(unsortedCount>0?View.VISIBLE:View.GONE);sortTitle.setText(unsortedCount+(unsortedCount==1?" payment to sort":" payments to sort"));sortDetail.setText(a.whole(unsorted)+" uncategorized");
         int doubles=DuplicateReview.find(a,store,month).size();duplicateBanner.setVisibility(doubles>0?View.VISIBLE:View.GONE);duplicateTitle.setText(doubles+(doubles==1?" possible duplicate":" possible duplicates"));
-        updateCategories(start,end.getTimeInMillis(),chartBank);updateTrend(month);first=false;
+        showRecent();updateCategories(start,end.getTimeInMillis(),chartBank);first=false;
+    }
+
+    /** The last few entries, so a new payment can be seen and sorted at once. */
+    private void showRecent(){
+        recent.removeAllViews();Cells cells=new Cells(a);boolean light=a.isLight();
+        LinearLayout list=card();list.setPadding(0,a.dp(4),0,a.dp(4));
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date,kind,category FROM transactions ORDER BY date DESC LIMIT 4",null)){
+            while(c.moveToNext()){
+                final long id=c.getLong(0);boolean in="Income".equals(c.getString(4));String category=c.getString(5);
+                TextView amount=cells.amount((in?"+":"−")+a.money(c.getLong(2)),15,a.accentColor(in?0xff70dba8:0xffff858c));
+                View row=cells.row(list,own.contains(id)?"Transfers":category,NameRules.show(c.getString(1)),(own.contains(id)?"Own transfer":category)+" · "+new SimpleDateFormat("d MMM",Locale.ENGLISH).format(new Date(c.getLong(3))),amount);
+                row.setClickable(true);row.setFocusable(true);row.setOnClickListener(v->a.edit(id));
+            }
+        }
+        if(list.getChildCount()==0)return;
+        section(recent,"Recent");
+        View rule=new View(a);rule.setBackgroundColor(Tones.line(light));list.addView(rule,new LinearLayout.LayoutParams(-1,1));
+        TextView all=semi("View all transactions  ›",15,Tones.accent(light));all.setGravity(Gravity.CENTER);all.setClickable(true);all.setFocusable(true);all.setOnClickListener(v->a.showTracker());list.addView(all,new LinearLayout.LayoutParams(-1,a.dp(48)));
+        add(recent,list,12);
     }
 
     private void count(long net,long income,long expense){
@@ -120,32 +144,51 @@ final class HomeScreen {
         counter=ValueAnimator.ofFloat(0,1);counter.setDuration(first?800:400);counter.setInterpolator(new DecelerateInterpolator());
         counter.addUpdateListener(v->{float f=(Float)v.getAnimatedValue();show(f>=1?net:fromNet+Math.round((net-fromNet)*(double)f),f>=1?income:fromIn+Math.round((income-fromIn)*(double)f),f>=1?expense:fromOut+Math.round((expense-fromOut)*(double)f));});counter.start();
     }
-    private void show(long net,long income,long expense){shownBalance=net;shownReceived=income;shownSpent=expense;balance.setText((net<0?"−":"")+a.money(Math.abs(net)));received.setText(a.money(income));spent.setText(a.money(expense));}
+    private void show(long net,long income,long expense){shownBalance=net;shownReceived=income;shownSpent=expense;balance.setText((exact&&net<0?"−":"")+a.money(Math.abs(net)));received.setText(a.whole(income));spent.setText(a.whole(expense));}
 
     private void updateCategories(long start,long end,String chartBank){
         boolean light=a.isLight();int ink=Tones.ink(light),muted=Tones.muted(light);
         a.chartBankFilter.setText("Bank: "+(chartBank==null?"All":chartBank.isEmpty()?"None":chartBank)+"  ▾");
         ArrayList<String> names=new ArrayList<>();ArrayList<Long> values=new ArrayList<>();long total=0;
-        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT category,SUM(amount) FROM transactions WHERE kind='Expense' AND date>=? AND date<? AND (? = '1' OR bank=?) GROUP BY category ORDER BY SUM(amount) DESC,category",new String[]{""+start,""+end,chartBank==null?"1":"0",chartBank==null?"":chartBank})){while(c.moveToNext()){names.add(c.getString(0));values.add(c.getLong(1));total+=c.getLong(1);}}
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT category,SUM(amount) FROM transactions WHERE kind='Expense' AND date>=? AND date<? AND (? = '1' OR bank=?)"+Transfers.skip(own)+" GROUP BY category ORDER BY SUM(amount) DESC,category",new String[]{""+start,""+end,chartBank==null?"1":"0",chartBank==null?"":chartBank})){while(c.moveToNext()){names.add(c.getString(0));values.add(c.getLong(1));total+=c.getLong(1);}}
         if(opened!=null&&!names.contains(opened))opened=null;
+        /* picked is the slice tapped on the ring: null for none, "" for the grey slice of small categories. */
+        if(picked!=null&&!picked.isEmpty()&&!names.contains(picked))picked=null;
         categories.removeAllViews();ring.setVisibility(total==0?View.GONE:View.VISIBLE);
         if(total==0){categories.addView(label(chartBank==null?"No spending to show yet.":"No spending for this bank this month.",15,muted));return;}
-        int chosen=opened==null?-1:names.indexOf(opened);ring.set(values,total,chosen,chosen<0?"Total spent":opened,a.money(chosen<0?total:values.get(chosen)),first);
-        for(int i=0;i<names.size();i++){
-            final String name=names.get(i);int color=small(values.get(i),total)?OTHER:Tones.CATEGORY[i%Tones.CATEGORY.length];boolean open=name.equals(opened);
-            if(i>0){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,1);p.leftMargin=a.dp(44);categories.addView(line,p);}
+        long rest=0;int firstSmall=-1;for(int i=0;i<values.size();i++)if(small(values.get(i),total)){rest+=values.get(i);if(firstSmall<0)firstSmall=i;}
+        if("".equals(picked)&&firstSmall<0)picked=null;
+        /* Only the three biggest are listed; any other slice tapped on the ring is shown by itself. */
+        List<Integer> shown=new ArrayList<>();
+        if("".equals(picked)){for(int i=0;i<names.size();i++)if(small(values.get(i),total))shown.add(i);}
+        else if(picked!=null&&names.indexOf(picked)>=3)shown.add(names.indexOf(picked));
+        else for(int i=0;i<names.size()&&i<3;i++)shown.add(i);
+        String focus=picked!=null?picked:opened;
+        int chosen=focus==null?-1:focus.isEmpty()?firstSmall:names.indexOf(focus);
+        ring.set(names,values,total,chosen,chosen<0?"Total spent":focus.isEmpty()?"Other categories":focus,a.whole(chosen<0?total:focus.isEmpty()?rest:values.get(chosen)),first);
+        ring.tap=at->{
+            String next=at==-2?null:at==-1?"":names.get(at);
+            picked=next==null||next.equals(picked)?null:next;opened=null;updateCategories(start,end,chartBank);
+        };
+        boolean divide=false;
+        for(int i:shown){
+            final String name=names.get(i);int color=CategoryIcons.color(name);boolean open=name.equals(opened);
+            if(divide){View line=new View(a);line.setBackgroundColor(Tones.line(light));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,1);p.leftMargin=a.dp(44);categories.addView(line,p);}divide=true;
             LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);
             View dot=new View(a);dot.setBackground(CategoryIcons.tile(a,name,color,32));dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(dot,new LinearLayout.LayoutParams(a.dp(32),a.dp(32)));
             LinearLayout words=a.column();TextView title=label(name,16,ink);title.setTypeface(Fonts.medium(a));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(title);words.addView(label(Math.round(values.get(i)*100.0/total)+"% of spending",13,muted));
-            LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);row.addView(semi(a.money(values.get(i)),16,ink));
+            LinearLayout.LayoutParams wordsLp=new LinearLayout.LayoutParams(0,-2,1);wordsLp.leftMargin=a.dp(12);row.addView(words,wordsLp);row.addView(semi(a.whole(values.get(i)),16,ink));
             row.setClickable(true);row.setFocusable(true);row.setContentDescription(name+", "+a.money(values.get(i))+(open?", expanded":""));
             row.setOnClickListener(v->{opened=open?null:name;updateCategories(start,end,chartBank);});categories.addView(row,new LinearLayout.LayoutParams(-1,a.dp(56)));
             if(open)addPayments(name,start,end,chartBank);
         }
+        View rule=new View(a);rule.setBackgroundColor(Tones.line(light));categories.addView(rule,new LinearLayout.LayoutParams(-1,1));
+        TextView all=semi("View all categories  ›",15,Tones.accent(light));all.setGravity(Gravity.CENTER);all.setClickable(true);all.setFocusable(true);all.setOnClickListener(v->a.openCategories());
+        categories.addView(all,new LinearLayout.LayoutParams(-1,a.dp(48)));
     }
     private void addPayments(String category,long start,long end,String chartBank){
         boolean light=a.isLight();LinearLayout inside=a.column();inside.setPadding(a.dp(14),a.dp(4),a.dp(14),a.dp(4));inside.setBackground(box(Tones.raised(light),14));
-        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date FROM transactions WHERE kind='Expense' AND category=? AND date>=? AND date<? AND (? = '1' OR bank=?) ORDER BY amount DESC LIMIT 8",new String[]{category,""+start,""+end,chartBank==null?"1":"0",chartBank==null?"":chartBank})){
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date FROM transactions WHERE kind='Expense' AND category=? AND date>=? AND date<? AND (? = '1' OR bank=?)"+Transfers.skip(own)+" ORDER BY amount DESC LIMIT 8",new String[]{category,""+start,""+end,chartBank==null?"1":"0",chartBank==null?"":chartBank})){
             while(c.moveToNext()){final long id=c.getLong(0);LinearLayout line=new LinearLayout(a);line.setGravity(Gravity.CENTER_VERTICAL);
                 TextView title=label(NameRules.show(c.getString(1))+" · "+new SimpleDateFormat("d MMM",Locale.ENGLISH).format(new Date(c.getLong(3))),15,Tones.muted(light));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 line.addView(title,new LinearLayout.LayoutParams(0,-2,1));line.addView(label("  "+a.money(c.getLong(2)),15,Tones.ink(light)));line.setOnClickListener(v->a.edit(id));inside.addView(line,new LinearLayout.LayoutParams(-1,a.dp(44)));}
@@ -153,34 +196,35 @@ final class HomeScreen {
         categories.addView(inside);inside.setAlpha(0);inside.animate().alpha(1).setDuration(220).start();
     }
 
-    private void updateTrend(Calendar month){
-        boolean light=a.isLight();long[] totals=new long[6];Calendar[] months=new Calendar[6];long max=0;
-        for(int i=0;i<6;i++){months[i]=(Calendar)month.clone();months[i].add(Calendar.MONTH,i-5);Calendar next=(Calendar)months[i].clone();next.add(Calendar.MONTH,1);
-            try(Cursor c=store.getReadableDatabase().rawQuery("SELECT IFNULL(SUM(amount),0) FROM transactions WHERE kind='Expense' AND date>=? AND date<?",new String[]{""+months[i].getTimeInMillis(),""+next.getTimeInMillis()})){if(c.moveToFirst())totals[i]=c.getLong(0);}max=Math.max(max,totals[i]);}
-        trendNote.setText(totals[4]>0?Math.round(Math.abs(totals[5]-totals[4])*100.0/totals[4])+"% "+(totals[5]>=totals[4]?"more":"less")+" than "+new SimpleDateFormat("MMMM",Locale.ENGLISH).format(months[4].getTime()):"");
-        bars.removeAllViews();
-        for(int i=0;i<6;i++){LinearLayout column=a.column();column.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
-            TextView value=label(SpendingCalendarRules.amount(totals[i]),11,Tones.muted(light));value.setGravity(Gravity.CENTER);column.addView(value);a.space(column,6);
-            View bar=new View(a);bar.setBackground(box(i==5?Tones.ORANGE:light?0xffd1d1d6:0xff48484a,4));int height=max==0?3:Math.max(3,(int)(92*totals[i]/max));column.addView(bar,new LinearLayout.LayoutParams(a.dp(18),a.dp(height)));a.space(column,6);
-            TextView name=label(new SimpleDateFormat("MMM",Locale.ENGLISH).format(months[i].getTime()),11,Tones.muted(light));name.setGravity(Gravity.CENTER);column.addView(name);
-            column.setContentDescription(new SimpleDateFormat("MMMM yyyy",Locale.ENGLISH).format(months[i].getTime())+", spent "+a.money(totals[i]));bars.addView(column,new LinearLayout.LayoutParams(0,-1,1));
-            if(first){bar.setPivotY(a.dp(height));bar.setScaleY(0);bar.animate().scaleY(1).setStartDelay(250+i*60L).setDuration(450).start();}}
-    }
-
     private static final int OTHER=0xff636366;
     private static boolean small(long value,long total){return value*25<total;}
 
     /** Ring of category shares that draws itself; categories under 4% share one grey segment and the opened one is thicker. */
     private final class Ring extends View {
-        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private ArrayList<Long> values=new ArrayList<>();private long total=1;private int chosen=-1;private String top="",bottom="";private float sweep=1;private ValueAnimator drawing;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private ArrayList<Long> values=new ArrayList<>();private ArrayList<String> kinds=new ArrayList<>();private long total=1;private int chosen=-1;private String top="",bottom="";private float sweep=1;private ValueAnimator drawing;
         Ring(Context context){super(context);}
-        void set(ArrayList<Long> v,long t,int selected,String upper,String lower,boolean animate){values=v;total=t;chosen=selected;top=upper;bottom=lower;setContentDescription(upper+" "+lower+". Categories are listed below.");
+        /** Told which category's slice was touched: its index, -1 for the grey slice, -2 for the middle. */
+        java.util.function.IntConsumer tap;private int touched=-3;
+        private int sliceAt(float px,float py){
+            float side=Math.min(getWidth(),getHeight())-a.dp(30),dx=px-getWidth()/2f,dy=py-getHeight()/2f;double far=Math.hypot(dx,dy);
+            if(far<side/2f-a.dp(20))return -2;if(far>side/2f+a.dp(20))return -3;
+            double angle=(Math.toDegrees(Math.atan2(dy,dx))+450)%360,end=0;long rest=0;
+            for(int i=0;i<values.size();i++){if(small(values.get(i),total)){rest+=values.get(i);continue;}end+=360.0*values.get(i)/total;if(angle<end)return i;}
+            return rest>0?-1:-3;
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent event){
+            if(event.getAction()==android.view.MotionEvent.ACTION_DOWN){touched=sliceAt(event.getX(),event.getY());return touched!=-3;}
+            if(event.getAction()==android.view.MotionEvent.ACTION_UP&&touched!=-3&&sliceAt(event.getX(),event.getY())==touched){performClick();if(tap!=null)tap.accept(touched);}
+            return true;
+        }
+        @Override public boolean performClick(){return super.performClick();}
+        void set(ArrayList<String> k,ArrayList<Long> v,long t,int selected,String upper,String lower,boolean animate){kinds=k;values=v;total=t;chosen=selected;top=upper;bottom=lower;setContentDescription(upper+" "+lower+". Categories are listed below.");
             if(drawing!=null)drawing.cancel();sweep=1;if(animate){drawing=ValueAnimator.ofFloat(0,1);drawing.setDuration(900);drawing.setStartDelay(150);drawing.setInterpolator(new DecelerateInterpolator());sweep=0;drawing.addUpdateListener(x->{sweep=(Float)x.getAnimatedValue();invalidate();});drawing.start();}invalidate();}
         @Override protected void onDraw(Canvas canvas){
             boolean light=a.isLight();float side=Math.min(getWidth(),getHeight())-a.dp(30),x=(getWidth()-side)/2f,y=(getHeight()-side)/2f;RectF bounds=new RectF(x,y,x+side,y+side);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.BUTT);float start=-90;float gap=(float)Math.toDegrees(a.dp(2)/(side/2f));
             ArrayList<Long> parts=new ArrayList<>();ArrayList<Integer> colors=new ArrayList<>();long rest=0;int marked=-1;
-            for(int i=0;i<values.size();i++){if(small(values.get(i),total)){rest+=values.get(i);continue;}if(i==chosen)marked=parts.size();parts.add(values.get(i));colors.add(Tones.CATEGORY[i%Tones.CATEGORY.length]);}
+            for(int i=0;i<values.size();i++){if(small(values.get(i),total)){rest+=values.get(i);continue;}if(i==chosen)marked=parts.size();parts.add(values.get(i));colors.add(CategoryIcons.color(kinds.get(i)));}
             if(rest>0){if(chosen>=0&&small(values.get(chosen),total))marked=parts.size();parts.add(rest);colors.add(OTHER);}
             for(int i=0;i<parts.size();i++){float angle=360f*parts.get(i)/total*sweep;paint.setStrokeWidth(a.dp(i==marked?30:22));paint.setColor(colors.get(i));canvas.drawArc(bounds,start,parts.size()==1?angle:Math.max(0.5f,angle-gap),false,paint);start+=angle;}
             paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTypeface(Fonts.regular(a));paint.setColor(Tones.muted(light));paint.setTextSize(a.dp(13));

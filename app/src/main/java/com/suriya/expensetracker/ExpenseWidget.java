@@ -20,7 +20,7 @@ public final class ExpenseWidget extends AppWidgetProvider {
     static final String ACTION_HOME="com.suriya.expensetracker.action.HOME_FROM_WIDGET";
     private static final ExecutorService WORK=Executors.newSingleThreadExecutor();
     private static int id(Context context,String type,String name){return context.getResources().getIdentifier(name,type,context.getPackageName());}
-    private static String money(long paise){return "₹"+String.format(Locale.US,"%,d.%02d",paise/100,Math.abs(paise%100));}
+    private static String money(long paise){return "₹"+SpendingCalendarRules.indian(paise);}
     private static Intent destination(Context context,String action){return new Intent(context,MainActivity.class).setAction(action).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);}
 
     @Override public void onReceive(Context context,Intent intent){
@@ -40,7 +40,7 @@ public final class ExpenseWidget extends AppWidgetProvider {
         AppWidgetManager manager=AppWidgetManager.getInstance(context);int[] widgets=manager.getAppWidgetIds(new ComponentName(context,ExpenseWidget.class));if(widgets.length==0)return;
         Calendar start=Calendar.getInstance();start.set(Calendar.DAY_OF_MONTH,1);start.set(Calendar.HOUR_OF_DAY,0);start.set(Calendar.MINUTE,0);start.set(Calendar.SECOND,0);start.set(Calendar.MILLISECOND,0);Calendar end=(Calendar)start.clone();end.add(Calendar.MONTH,1);
         long credit=0,debit=0;boolean loaded=false;
-        try(Store store=new Store(context);Cursor c=store.getReadableDatabase().rawQuery("SELECT kind,COALESCE(SUM(amount),0) FROM transactions WHERE date>=? AND date<? GROUP BY kind",new String[]{""+start.getTimeInMillis(),""+end.getTimeInMillis()})){
+        try(Store store=new Store(context);Cursor c=store.getReadableDatabase().rawQuery("SELECT kind,COALESCE(SUM(amount),0) FROM transactions WHERE date>=? AND date<?"+Transfers.skip(Transfers.ids(context,store))+" GROUP BY kind",new String[]{""+start.getTimeInMillis(),""+end.getTimeInMillis()})){
             while(c.moveToNext()){if("Income".equals(c.getString(0)))credit=c.getLong(1);else if("Expense".equals(c.getString(0)))debit=c.getLong(1);}loaded=true;
         }catch(Exception ignored){/* Display an unavailable state rather than misleading zeroes. */}
         long net=credit-debit;

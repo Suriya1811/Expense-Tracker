@@ -14,7 +14,7 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-/** Picks up a statement PDF, shows what will change and imports it. The password is kept only if the user asks. */
+/** Picks up a statement PDF or CSV, shows what will change and imports it. The password is kept only if the user asks. */
 final class StatementImport {
     private final MainActivity a;private final Store store;
     StatementImport(MainActivity activity,Store database){a=activity;store=database;}
@@ -24,17 +24,20 @@ final class StatementImport {
         Toast.makeText(a,"Reading statement…",Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try{
-                PDFBoxResourceLoader.init(a.getApplicationContext());String text;
-                try(InputStream in=a.getContentResolver().openInputStream(uri);PDDocument document=PDDocument.load(in,password)){
-                    PDFTextStripper stripper=new PDFTextStripper();stripper.setSortByPosition(true);text=stripper.getText(document);
-                }
-                if(remember&&!password.isEmpty())SavedPassword.save(a.getApplicationContext(),password);
-                StatementRules.Statement statement=StatementRules.parse(text);
+                byte[] bytes;
+                try(InputStream in=a.getContentResolver().openInputStream(uri)){java.io.ByteArrayOutputStream all=new java.io.ByteArrayOutputStream();byte[] part=new byte[8192];for(int n;(n=in.read(part))>0;){all.write(part,0,n);if(all.size()>20*1024*1024)throw new IllegalArgumentException("This file is too large to be a statement.");}bytes=all.toByteArray();}
+                StatementRules.Statement statement;
+                if(bytes.length>4&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'){
+                    PDFBoxResourceLoader.init(a.getApplicationContext());String text;
+                    try(PDDocument document=PDDocument.load(bytes,password)){PDFTextStripper stripper=new PDFTextStripper();stripper.setSortByPosition(true);text=stripper.getText(document);}
+                    if(remember&&!password.isEmpty())SavedPassword.save(a.getApplicationContext(),password);
+                    statement=IobStatement.looksLike(text)?IobStatement.parse(text):StatementRules.parse(text);
+                }else statement=CsvStatement.parse(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
                 List<StatementRules.Match> matches=store.matchStatement(statement.rows);
                 ui(()->preview(statement,matches));
             }catch(InvalidPasswordException e){ui(()->askPassword(uri,!password.isEmpty()));}
             catch(IllegalArgumentException e){ui(()->message("Statement not imported",e.getMessage()));}
-            catch(Exception|OutOfMemoryError e){ui(()->message("Statement not imported","This PDF could not be read. Nothing was imported."));}
+            catch(Exception|OutOfMemoryError e){ui(()->message("Statement not imported","This file could not be read. Nothing was imported."));}
         }).start();
     }
     private void ui(Runnable task){a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())task.run();});}
@@ -54,7 +57,7 @@ final class StatementImport {
         String summary=matches.size()+" transactions in the statement.\n\nNew: "+added+"\nAlready in the app (SMS, alerts or manual): "+same+"\nFrom an earlier statement import: "+before
             +(near.isEmpty()?"":"\nSame amount one day apart: "+near.size()+" (you choose next)");
         final int fresh=added;
-        a.showStyled(new AlertDialog.Builder(a).setTitle("Import statement?").setMessage(summary).setNegativeButton("Cancel",null)
+        a.showStyled(new AlertDialog.Builder(a).setTitle("Import "+statement.bank+" statement?").setMessage(summary).setNegativeButton("Cancel",null)
             .setPositiveButton(near.isEmpty()?"Import":"Next",(d,w)->{if(near.isEmpty())save(statement,matches,fresh);else choose(statement,matches,near,fresh);}));
     }
     private void choose(StatementRules.Statement statement,List<StatementRules.Match> matches,List<StatementRules.Match> near,int added){
@@ -69,7 +72,8 @@ final class StatementImport {
                 store.importStatement(matches);
                 android.content.SharedPreferences prefs=a.getSharedPreferences("profile",android.content.Context.MODE_PRIVATE);
                 Set<String> months=new HashSet<>(prefs.getStringSet("statement_months",Collections.emptySet()));months.addAll(StatementReminder.covered(statement.from,statement.to));
-                prefs.edit().putStringSet("statement_months",months).apply();
+                /* The monthly reminder asks for the Kotak statement; another bank's does not satisfy it. */
+                if("Kotak".equals(statement.bank))prefs.edit().putStringSet("statement_months",months).apply();
                 ExpenseWidget.requestUpdate(a);
                 ui(()->{a.refresh();message("Statement imported","Added "+added+" transactions. Uncategorized expenses need review.");});
             }catch(Exception e){ui(()->message("Statement not imported","Saving failed. Nothing was imported."));}

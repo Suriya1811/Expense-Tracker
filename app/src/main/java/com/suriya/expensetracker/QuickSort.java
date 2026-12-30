@@ -24,7 +24,7 @@ final class QuickSort {
     void show(LinearLayout into,Calendar month){
         content=into;Calendar next=(Calendar)month.clone();next.add(Calendar.MONTH,1);start=month.getTimeInMillis();end=next.getTimeInMillis();
         LinkedHashMap<String,Payee> found=new LinkedHashMap<>();
-        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date FROM transactions WHERE kind='Expense' AND category='Uncategorized' AND date>=? AND date<? ORDER BY date DESC",new String[]{""+start,""+end})){
+        try(Cursor c=store.getReadableDatabase().rawQuery("SELECT _id,title,amount,date FROM transactions WHERE kind='Expense' AND category='Uncategorized' AND date>=? AND date<?"+Transfers.skip(Transfers.ids(a,store))+" ORDER BY date DESC",new String[]{""+start,""+end})){
             while(c.moveToNext()){String title=c.getString(1),normal=PayeeParser.normalize(title);boolean named=!normal.isEmpty()&&!"SMS transaction".equalsIgnoreCase(title);
                 String key=named?normal:"#"+c.getLong(0);Payee p=found.get(key);if(p==null){p=new Payee();p.name=title;p.named=named;found.put(key,p);}p.total+=c.getLong(2);p.ids.add(c.getLong(0));p.payments.add(new long[]{c.getLong(3),c.getLong(2)});}
         }
@@ -47,17 +47,25 @@ final class QuickSort {
             a.space(content,6);
             LinkedHashSet<String> names=new LinkedHashSet<>();
             try(Cursor c=store.getReadableDatabase().rawQuery("SELECT category FROM transactions WHERE kind='Expense' AND category!='' GROUP BY category ORDER BY COUNT(*) DESC",null)){while(c.moveToNext())names.add(c.getString(0));}
-            Collections.addAll(names,a.categories);names.remove("Uncategorized");names.remove("Salary");
+            java.util.List<String> mine=Categories.list(a);names.addAll(mine);names.retainAll(mine);
             LinearLayout line=null;int column=0;
             for(String category:names){
                 if(column%2==0){line=new LinearLayout(a);content.addView(line);}
                 TextView choice=label(category,14,ink);CategoryIcons.before(choice,category);choice.setPadding(a.dp(14),0,a.dp(10),0);choice.setGravity(Gravity.CENTER_VERTICAL);choice.setSingleLine(true);choice.setBackground(box(Tones.surface(light),100));choice.setClickable(true);choice.setFocusable(true);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,a.dp(50),1);lp.setMargins(a.dp(4),a.dp(4),a.dp(4),a.dp(4));line.addView(choice,lp);choice.setOnClickListener(v->assign(p,category));column++;
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,a.dp(50),1);lp.setMargins(a.dp(4),a.dp(4),a.dp(4),a.dp(4));line.addView(choice,lp);choice.setOnClickListener(v->assign(p,category,true));column++;
             }
-            if(column%2==1)line.addView(new View(a),new LinearLayout.LayoutParams(0,a.dp(50),1));
-            a.space(content,10);TextView skip=label("Skip",16,accent);skip.setGravity(Gravity.CENTER);skip.setOnClickListener(v->{index++;draw();});content.addView(skip,new LinearLayout.LayoutParams(-1,a.dp(48)));
+            if(column%2==0){line=new LinearLayout(a);content.addView(line);}
+            /* A name typed here goes on this payment only; the list is managed under Profile. */
+            TextView fresh=label("+ New",14,accent);fresh.setTypeface(Fonts.semibold(a));fresh.setGravity(Gravity.CENTER);fresh.setBackground(box(Tones.surface(light),100));fresh.setClickable(true);fresh.setFocusable(true);fresh.setOnClickListener(v->typeCategory(p));
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,a.dp(50),1);cell.setMargins(a.dp(4),a.dp(4),a.dp(4),a.dp(4));line.addView(fresh,cell);
+            if(column%2==0)line.addView(new View(a),new LinearLayout.LayoutParams(0,a.dp(50),1));
+            a.space(content,10);LinearLayout foot=new LinearLayout(a);
+            if(lastIds!=null)foot.addView(pill("Undo last",accent,light,v->undo()),half(0));
+            /* Not knowing this one says nothing about the next, so it is never remembered for the payee. */
+            foot.addView(pill("Unknown",ink,light,v->assign(p,"Unknown",false)),half(1));content.addView(foot);
         }
-        if(lastIds!=null){TextView undo=label("Undo last",14,accent);undo.setGravity(Gravity.CENTER);undo.setOnClickListener(v->undo());content.addView(undo,new LinearLayout.LayoutParams(-1,a.dp(48)));}
+        /* After the last payee there is no Unknown to sit beside. */
+        if(lastIds!=null&&index>=payees.size()){LinearLayout foot=new LinearLayout(a);foot.addView(pill("Undo last",accent,light,v->undo()),half(0));content.addView(foot);}
     }
     /** When each payment was made, newest first. Statement imports carry a date only, stored as noon. */
     private void addWhen(LinearLayout card,Payee p,int ink,int muted){
@@ -70,8 +78,22 @@ final class QuickSort {
         }
         if(p.payments.size()>5){TextView more=label("+"+(p.payments.size()-5)+" more",12,muted);more.setGravity(Gravity.CENTER);card.addView(more);}
     }
-    private void assign(Payee p,String category){
-        ArrayList<Long> ids=new ArrayList<>(p.ids);boolean keep=p.named&&remember;SQLiteDatabase db=store.getWritableDatabase();
+    private void typeCategory(Payee p){
+        android.widget.EditText input=new android.widget.EditText(a);input.setHint("Category name");a.styleField(input);LinearLayout box=a.column();box.setPadding(a.dp(22),a.dp(8),a.dp(22),0);box.addView(input);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(a).setTitle("New category").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(x->dialog.getButton(-1).setOnClickListener(w->{
+            String name=input.getText().toString().trim();
+            if(name.length()>40||Categories.reserved(name)){input.setError("Enter a name of your own, up to 40 characters");return;}
+            dialog.dismiss();assign(p,name,true);
+        }));
+        a.showStyled(dialog);
+    }
+    private TextView pill(String text,int color,boolean light,android.view.View.OnClickListener tap){
+        TextView t=label(text,15,color);t.setTypeface(Fonts.semibold(a));t.setGravity(Gravity.CENTER);t.setBackground(box(Tones.surface(light),100));t.setClickable(true);t.setFocusable(true);t.setOnClickListener(tap);return t;
+    }
+    private LinearLayout.LayoutParams half(int at){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,a.dp(50),1);p.setMargins(a.dp(4),0,a.dp(4),0);return p;}
+    private void assign(Payee p,String category,boolean mayRemember){
+        ArrayList<Long> ids=new ArrayList<>(p.ids);boolean keep=mayRemember&&p.named&&remember;SQLiteDatabase db=store.getWritableDatabase();
         lastRule=keep?store.categoryFor(p.name):null;lastName=p.name;lastRemembered=keep;
         if(keep){String normal=PayeeParser.normalize(p.name);try(Cursor c=db.rawQuery("SELECT _id,title FROM transactions WHERE kind='Expense' AND category='Uncategorized'",null)){while(c.moveToNext())if(normal.equals(PayeeParser.normalize(c.getString(1)))&&!ids.contains(c.getLong(0)))ids.add(c.getLong(0));}}
         db.beginTransaction();try{for(long id:ids)set(db,id,category);if(keep)store.saveRule(p.name,category);db.setTransactionSuccessful();}finally{db.endTransaction();}

@@ -13,7 +13,7 @@ public class AlertMatchRulesTest {
         check(!AlertMatchRules.compatible("Income","","Demo Person",3*minute),"credit too late");
         String credit="Received Rs.100.09 in your Kotak Bank AC 1234 from A PERSON on 25-11-26.UPI Ref:123456789012";
         check("A PERSON".equals(PayeeParser.extractIncoming(credit)),"credit payee");
-        check("1234".equals(KotakNotificationRules.account(credit)),"AC without a slash");
-        System.out.println("SMS and notification matching checks passed");
+        check("1234".equals(AlertMatchRules.account(credit)),"AC without a slash");
+        System.out.println("Alert matching checks passed");
     }
 }

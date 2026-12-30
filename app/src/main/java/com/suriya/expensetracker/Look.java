@@ -9,7 +9,7 @@ import android.view.View;
 /** Shared shapes, sizes and motion. */
 final class Look {
     static final int SIDE=16, GAP=12, CARD=20, FEATURE=24;
-    static final int NAVY=0xff17365d, ON_NAVY_SOFT=0xffbbcbe4, SOFT=0xffe3ecfa;
+    static final int NAVY=0xff17365d, ON_NAVY_SOFT=0xffbbcbe4, ON_NAVY_GOOD=0xff7ee2a8, ON_NAVY_BAD=0xffff9aa0, SOFT=0xffe3ecfa;
 
     static int dp(Context c,float value){return (int)(value*c.getResources().getDisplayMetrics().density+0.5f);}
     static GradientDrawable shape(Context c,int color,float radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}

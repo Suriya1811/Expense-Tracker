@@ -50,7 +50,7 @@ final class DuplicateReview {
         TextView amount=label(a.money(e.amount),17,ink);amount.setTypeface(Fonts.semibold(a));amount.setPadding(a.dp(10),0,0,0);top.addView(amount);card.addView(top);
         Date date=new Date(e.date);String when=new SimpleDateFormat("EEE, d MMM",Locale.ENGLISH).format(date)+(e.timed?" · "+new SimpleDateFormat("h:mm a",Locale.ENGLISH).format(date):"");
         card.addView(label(when,13,muted));
-        List<String> from=new ArrayList<>();for(String source:e.sources)from.add("sms".equals(source)?"Bank SMS":"notification".equals(source)?"App notification":"pdf".equals(source)?"PDF statement":"Mail");
+        List<String> from=new ArrayList<>();for(String source:e.sources)from.add("sms".equals(source)?"Bank SMS":"notification".equals(source)?"App notification":"pdf".equals(source)?"Statement":"Mail");
         card.addView(label("From: "+(from.isEmpty()?"added by hand":android.text.TextUtils.join(", ",from)),13,muted));return card;
     }
 }

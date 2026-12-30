@@ -29,6 +29,15 @@ final class MailAccount {
     private final MainActivity a;private final Runnable changed;
     MailAccount(MainActivity activity,Runnable onChanged){a=activity;changed=onChanged;}
 
+    static long lastChecked(Context context){return address(context).isEmpty()?0:context.getSharedPreferences("profile",Context.MODE_PRIVATE).getLong(SYNCED,0);}
+    /** "Mail last checked today, 10:38 PM", or null before the first check. */
+    static String lastCheckedText(Context context){
+        long last=lastChecked(context);if(last<=0)return null;
+        java.util.Calendar now=java.util.Calendar.getInstance(),at=java.util.Calendar.getInstance();at.setTimeInMillis(last);
+        boolean today=at.get(java.util.Calendar.YEAR)==now.get(java.util.Calendar.YEAR)&&at.get(java.util.Calendar.DAY_OF_YEAR)==now.get(java.util.Calendar.DAY_OF_YEAR);
+        java.util.Date when=new java.util.Date(last);
+        return "Mail last checked "+(today?"today":new java.text.SimpleDateFormat("d MMM",java.util.Locale.ENGLISH).format(when))+", "+new java.text.SimpleDateFormat("h:mm a",java.util.Locale.ENGLISH).format(when);
+    }
     static String address(Context context){return context.getSharedPreferences("profile",Context.MODE_PRIVATE).getString(ADDRESS,"");}
     private interface Use{void token(String token);}
 
@@ -118,7 +127,7 @@ final class MailAccount {
         final int newOnes=added,same=matched,other=unread,old=before;final String error=problem;
         ExpenseWidget.requestUpdate(context);
         a.runOnUiThread(()->{
-            if(a.isFinishing()||a.isDestroyed())return;if(newOnes+same>0)a.refresh();
+            if(a.isFinishing()||a.isDestroyed())return;if(error==null||newOnes+same>0)a.refresh();
             if(manual)fail(error!=null?error:"Added "+newOnes+" new transactions.\nMatched "+same+" already in your tracker."+(old>0?"\n"+old+" mails were read earlier.":"")+(other>0?"\n"+other+" mails had no transaction to read.":""));
             else if(newOnes>0)Toast.makeText(a,"Added "+newOnes+" from bank mail",Toast.LENGTH_SHORT).show();
         });

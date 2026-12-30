@@ -12,10 +12,10 @@ import java.math.BigDecimal;
 
 public final class Store extends SQLiteOpenHelper {
     private final Context appContext;
-    public Store(Context c) { super(c, "expenses.db", null, 9); appContext=c.getApplicationContext(); }
+    public Store(Context c) { super(c, "expenses.db", null, 10); appContext=c.getApplicationContext(); }
     Context context(){return appContext;}
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE transactions (_id INTEGER PRIMARY KEY, amount INTEGER NOT NULL, kind TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, date INTEGER NOT NULL, review INTEGER NOT NULL DEFAULT 0, bank TEXT NOT NULL DEFAULT '')");
+        db.execSQL("CREATE TABLE transactions (_id INTEGER PRIMARY KEY, amount INTEGER NOT NULL, kind TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, date INTEGER NOT NULL, review INTEGER NOT NULL DEFAULT 0, bank TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', loan TEXT NOT NULL DEFAULT '')");
         db.execSQL("CREATE TABLE processed (fingerprint TEXT PRIMARY KEY)");
         db.execSQL("CREATE TABLE payee_rules (normalized TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL)");
         createFuelTable(db);
@@ -68,7 +68,7 @@ public final class Store extends SQLiteOpenHelper {
         try(Cursor c=db.rawQuery("SELECT _id,amount,kind,date,bank FROM transactions ORDER BY date,_id",null)){while(c.moveToNext())entries.put(c.getLong(0),new StatementRules.Entry(c.getLong(0),c.getLong(1),c.getString(2),c.getLong(3),c.getString(4)));}
         if(sms)try(Cursor c=appContext.getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI,new String[]{"address","body","date"},null,null,null)){
             while(c!=null&&c.moveToNext()){
-                String sender=c.getString(0),body=c.getString(1);if(body==null||!"Kotak".equals(BankNames.fromSms(sender,body)))continue;
+                String sender=c.getString(0),body=c.getString(1);if(body==null||rows.isEmpty()||!rows.get(0).bank.equals(BankNames.fromSms(sender,body)))continue;
                 Set<String> numbers=StatementRules.numbers(body);if(numbers.isEmpty())continue;
                 try(Cursor link=db.rawQuery("SELECT transaction_id FROM alert_links WHERE source='sms' AND fingerprint=? UNION SELECT transaction_id FROM sms_links WHERE fingerprint=?",new String[]{fingerprint(sender,body,c.getLong(2)),fingerprint(sender,body,c.getLong(2))})){
                     while(link.moveToNext()){StatementRules.Entry e=entries.get(link.getLong(0));if(e!=null)e.numbers.addAll(numbers);}
@@ -82,22 +82,22 @@ public final class Store extends SQLiteOpenHelper {
     }
     synchronized void importStatement(List<StatementRules.Match> matches){
         SQLiteDatabase db=getWritableDatabase();db.beginTransaction();try{
-            long latest=0;
+            long latest=0;String bankName=matches.isEmpty()?"Kotak":matches.get(0).row.bank;
             for(StatementRules.Match m:matches){
                 StatementRules.Row row=m.row;latest=Math.max(latest,row.date);
                 if(m.state==StatementRules.State.IMPORTED_BEFORE)continue;
                 long id;
                 if(m.entry==null){
                     ContentValues v=new ContentValues();v.put("amount",row.amount);v.put("kind",row.kind);v.put("title",row.title);String category="Expense".equals(row.kind)?categoryFor(row.title):null;if(category==null)category="Uncategorized";
-                    v.put("category",category);v.put("review",ReviewRules.needsReview(row.kind,category)?1:0);v.put("bank","Kotak");v.put("date",row.date);id=db.insertOrThrow("transactions",null,v);
+                    v.put("category",category);v.put("review",ReviewRules.needsReview(row.kind,category)?1:0);v.put("bank",row.bank);v.put("date",row.date);id=db.insertOrThrow("transactions",null,v);
                 }else{
-                    id=m.entry.id;ContentValues bank=new ContentValues();bank.put("bank","Kotak");db.update("transactions",bank,"_id=? AND bank=''",new String[]{""+id});
+                    id=m.entry.id;ContentValues bank=new ContentValues();bank.put("bank",row.bank);db.update("transactions",bank,"_id=? AND bank=''",new String[]{""+id});
                     ContentValues name=new ContentValues();name.put("title",row.title);db.update("transactions",name,"_id=? AND title='SMS transaction'",new String[]{""+id});
                 }
                 for(String key:row.keys()){ContentValues v=new ContentValues();v.put("ref",key);v.put("transaction_id",id);db.insertWithOnConflict("statement_refs",null,v,SQLiteDatabase.CONFLICT_IGNORE);}
             }
             /* Days before the newest row are complete in the statement; late messages for them are not new. */
-            ContentValues through=new ContentValues();through.put("ref","covered:"+latest);through.put("transaction_id",0);db.insertWithOnConflict("statement_refs",null,through,SQLiteDatabase.CONFLICT_IGNORE);
+            ContentValues through=new ContentValues();through.put("ref",coveredPrefix(bankName)+latest);through.put("transaction_id",0);db.insertWithOnConflict("statement_refs",null,through,SQLiteDatabase.CONFLICT_IGNORE);
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
     }
@@ -110,6 +110,8 @@ public final class Store extends SQLiteOpenHelper {
     }
     /** Keep one of two entries for the same payment: it takes over the other's source links and any detail it lacks. */
     synchronized void mergeDuplicate(long keep,long drop){
+        /* A note or a lent mark typed on the entry being removed moves to the one that stays. */
+        for(String column:new String[]{"note","loan"})getWritableDatabase().execSQL("UPDATE transactions SET "+column+"=(SELECT "+column+" FROM transactions WHERE _id=?) WHERE _id=? AND "+column+"='' AND EXISTS (SELECT 1 FROM transactions WHERE _id=?)",new Object[]{drop,keep,drop});
         SQLiteDatabase db=getWritableDatabase();java.text.SimpleDateFormat clock=new java.text.SimpleDateFormat("HH:mm:ss.SSS",java.util.Locale.US);db.beginTransaction();try{
             ContentValues v=new ContentValues();
             try(Cursor k=db.rawQuery("SELECT title,category,date,bank FROM transactions WHERE _id=?",new String[]{""+keep});Cursor o=db.rawQuery("SELECT title,category,date,bank FROM transactions WHERE _id=?",new String[]{""+drop})){
@@ -164,7 +166,7 @@ public final class Store extends SQLiteOpenHelper {
                     while(id<0&&c.moveToNext()){String other=c.getString(1);if(other.isEmpty()||payee.isEmpty()||other.startsWith(payee)||payee.startsWith(other))id=c.getLong(0);}
                 }
             }
-            if(id<0)id=statementEntry(db,"mail",mail.amount,mail.kind,Collections.emptySet(),time);
+            if(id<0)id=statementEntry(db,"mail","Kotak",mail.amount,mail.kind,Collections.emptySet(),time);
             /* A NEFT credit has no UPI number; the same amount on the same day is the entry already recorded. */
             if(id<0&&mail.time>0){long half=12L*60*60*1000;try(Cursor c=db.rawQuery("SELECT t._id FROM transactions t WHERE t.amount=? AND t.kind=? AND (t.bank='Kotak' OR t.bank='') AND t.date>=? AND t.date<?"+NO_MAIL,new String[]{amount,mail.kind,""+(mail.day-half),""+(mail.day+half)})){if(c.moveToFirst())id=c.getLong(0);}}
             boolean added=id<0;
@@ -180,51 +182,31 @@ public final class Store extends SQLiteOpenHelper {
             linkAlert(db,"mail",key,id,mail.account,payee);db.setTransactionSuccessful();return added?MAIL_ADDED:MAIL_MATCHED;
         }finally{db.endTransaction();}
     }
+    /** Marks how far a bank's statements reach; Kotak keeps the older, unnamed form. */
+    static String coveredPrefix(String bank){return "Kotak".equals(bank)?"covered:":"covered:"+bank+":";}
     /** The statement-imported transaction that a later SMS or alert describes, or -1. */
-    long statementEntry(SQLiteDatabase db,String source,long amount,String kind,Set<String> numbers,long date){
+    long statementEntry(SQLiteDatabase db,String source,String bank,long amount,String kind,Set<String> numbers,long date){
         String free=" AND NOT EXISTS (SELECT 1 FROM alert_links a WHERE a.transaction_id=t._id AND a.source=?)"+("sms".equals(source)?" AND NOT EXISTS (SELECT 1 FROM sms_links l WHERE l.transaction_id=t._id)":"");
         for(String number:numbers)try(Cursor c=db.rawQuery("SELECT t._id FROM statement_refs s JOIN transactions t ON t._id=s.transaction_id WHERE s.ref=? AND t.amount=?"+free,new String[]{StatementRules.refKey(kind,number),""+amount,source})){if(c.moveToFirst())return c.getLong(0);}
-        long latest=0;try(Cursor c=db.rawQuery("SELECT ref FROM statement_refs WHERE transaction_id=0",null)){while(c.moveToNext())latest=Math.max(latest,Long.parseLong(c.getString(0).substring("covered:".length())));}
+        long latest=0;String prefix=coveredPrefix(bank);
+        try(Cursor c=db.rawQuery("SELECT ref FROM statement_refs WHERE transaction_id=0",null)){while(c.moveToNext()){String ref=c.getString(0);if(ref.startsWith(prefix)&&ref.substring(prefix.length()).matches("[0-9]+"))latest=Math.max(latest,Long.parseLong(ref.substring(prefix.length())));}}
         if(latest==0||StatementRules.dayNumber(date)>=StatementRules.dayNumber(latest))return -1;
-        try(Cursor c=db.rawQuery("SELECT t._id,t.date FROM transactions t WHERE t.amount=? AND t.kind=? AND t.bank='Kotak' AND EXISTS (SELECT 1 FROM statement_refs s WHERE s.transaction_id=t._id)"+free+" ORDER BY t.date,t._id",new String[]{""+amount,kind,source})){
+        try(Cursor c=db.rawQuery("SELECT t._id,t.date FROM transactions t WHERE t.amount=? AND t.kind=? AND t.bank=? AND EXISTS (SELECT 1 FROM statement_refs s WHERE s.transaction_id=t._id)"+free+" ORDER BY t.date,t._id",new String[]{""+amount,kind,bank,source})){
             while(c.moveToNext())if(StatementRules.dayNumber(c.getLong(1))==StatementRules.dayNumber(date))return c.getLong(0);
         }
         return -1;
     }
     /** One-to-one cross-source match; missing or ambiguous evidence means keep both records. */
     long matchAlert(SQLiteDatabase db,String incoming,String other,long amount,String kind,String payee,String account,long date){
-        if(account.length()<4)return -1;long found=-1;int count=0;boolean fromSms="notification".equals(incoming);
+        if(account.length()<4)return -1;long found=-1;int count=0;
         try(Cursor c=db.rawQuery("SELECT t._id,a.payee,t.date FROM transactions t JOIN alert_links a ON a.transaction_id=t._id WHERE a.source=? AND a.account=? AND t.amount=? AND t.kind=? AND t.bank='Kotak' AND t.date BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM alert_links paired WHERE paired.transaction_id=t._id AND paired.source=?)",new String[]{other,account,Long.toString(amount),kind,Long.toString(date-20L*60*1000),Long.toString(date+20L*60*1000),incoming})){
-            while(c.moveToNext()){if(!AlertMatchRules.compatible(kind,fromSms?c.getString(1):payee,fromSms?payee:c.getString(1),Math.abs(date-c.getLong(2))))continue;found=c.getLong(0);count++;}
+            while(c.moveToNext()){if(!AlertMatchRules.compatible(kind,payee,c.getString(1),Math.abs(date-c.getLong(2))))continue;found=c.getLong(0);count++;}
         }
         return count==1?found:-1;
     }
-    /** A notification carries the fuller payee name; use it on an SMS entry not yet categorised. */
-    void enrichMatchedSms(SQLiteDatabase db,long id,KotakNotificationRules.Result parsed){
-        try(Cursor c=db.rawQuery("SELECT t.title,t.category,a.payee FROM transactions t JOIN alert_links a ON a.transaction_id=t._id WHERE t._id=? AND a.source='sms'",new String[]{Long.toString(id)})){
-            if(!c.moveToFirst()||!"Uncategorized".equalsIgnoreCase(c.getString(1)))return;
-            String title=c.getString(0),smsPayee=c.getString(2),stored=PayeeParser.normalize(title),full=PayeeParser.normalize(parsed.payee);
-            boolean generic="SMS transaction".equals(title)&&smsPayee.isEmpty(),truncated=stored.equals(smsPayee)&&!stored.equals(full)&&full.startsWith(stored);
-            if(!generic&&!truncated)return;
-            ContentValues v=new ContentValues();v.put("title",parsed.payee);String category="Expense".equals(parsed.kind)?categoryFor(parsed.payee):null;
-            if(category!=null){v.put("category",category);v.put("review",ReviewRules.needsReview(parsed.kind,category)?1:0);}
-            db.update("transactions",v,"_id=? AND title=? AND category='Uncategorized'",new String[]{Long.toString(id),title});
-        }
-    }
     void linkAlert(SQLiteDatabase db,String source,String fingerprint,long transaction,String account,String payee){ContentValues v=new ContentValues();v.put("source",source);v.put("fingerprint",fingerprint);v.put("transaction_id",transaction);v.put("account",account);v.put("payee",payee);db.insertOrThrow("alert_links",null,v);}
     boolean alertSeen(SQLiteDatabase db,String source,String key){try(Cursor c=db.rawQuery("SELECT 1 FROM alert_links WHERE source=? AND fingerprint=?",new String[]{source,key})){return c.moveToFirst();}}
-    public synchronized boolean importKotakNotification(String notificationKey,String title,String body,long date){
-        KotakNotificationRules.Result parsed=KotakNotificationRules.parse(KotakNotificationRules.PACKAGE,title,body);if(parsed==null||notificationKey==null)return false;
-        String key=fingerprint("notification:"+notificationKey+":"+date,title+"\n"+body,date),payee=PayeeParser.normalize(parsed.payee);SQLiteDatabase db=getWritableDatabase();
-        db.beginTransaction();try{
-            ContentValues seen=new ContentValues();seen.put("fingerprint",key);if(db.insertWithOnConflict("processed",null,seen,SQLiteDatabase.CONFLICT_IGNORE)==-1){db.setTransactionSuccessful();return false;}
-            long id=statementEntry(db,"notification",parsed.amount,parsed.kind,Collections.emptySet(),date);if(id<0)id=matchAlert(db,"notification","sms",parsed.amount,parsed.kind,payee,parsed.account,date);if(id<0)id=matchAlert(db,"notification","mail",parsed.amount,parsed.kind,payee,parsed.account,date);boolean inserted=id<0;
-            if(inserted){ContentValues v=new ContentValues();v.put("amount",parsed.amount);v.put("kind",parsed.kind);v.put("title",parsed.payee);String category=parsed.kind.equals("Expense")?categoryFor(parsed.payee):null;v.put("category",category==null?"Uncategorized":category);v.put("review",ReviewRules.needsReview(parsed.kind,category==null?"Uncategorized":category)?1:0);v.put("bank","Kotak");v.put("date",date);id=db.insertOrThrow("transactions",null,v);}
-            if(!inserted)enrichMatchedSms(db,id,parsed);
-            linkAlert(db,"notification",key,id,parsed.account,payee);db.setTransactionSuccessful();return inserted;
-        }finally{db.endTransaction();}
-    }
-    public void onUpgrade(SQLiteDatabase db, int oldV, int newV) { if(oldV<2) db.execSQL("CREATE TABLE payee_rules (normalized TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL)"); if(oldV<3)createFuelTable(db); if(oldV<4)createEmiTables(db); if(oldV<5)createCommitments(db); if(oldV<6)db.execSQL("ALTER TABLE transactions ADD COLUMN bank TEXT NOT NULL DEFAULT ''"); if(oldV<7)createBackupTables(db); if(oldV<8)createAlertLinks(db); if(oldV<9)createStatementRefs(db); }
+    public void onUpgrade(SQLiteDatabase db, int oldV, int newV) { if(oldV<2) db.execSQL("CREATE TABLE payee_rules (normalized TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL)"); if(oldV<3)createFuelTable(db); if(oldV<4)createEmiTables(db); if(oldV<5)createCommitments(db); if(oldV<6)db.execSQL("ALTER TABLE transactions ADD COLUMN bank TEXT NOT NULL DEFAULT ''"); if(oldV<7)createBackupTables(db); if(oldV<8)createAlertLinks(db); if(oldV<9)createStatementRefs(db); if(oldV<10){db.execSQL("ALTER TABLE transactions ADD COLUMN note TEXT NOT NULL DEFAULT ''");db.execSQL("ALTER TABLE transactions ADD COLUMN loan TEXT NOT NULL DEFAULT ''");} }
     public String categoryFor(String name) { String key=PayeeParser.normalize(name); if(key.isEmpty())return null; try(Cursor c=getReadableDatabase().rawQuery("SELECT category FROM payee_rules WHERE normalized=?",new String[]{key})){return c.moveToFirst()?c.getString(0):null;} }
     public void saveRule(String name, String category){String key=PayeeParser.normalize(name);if(key.isEmpty())throw new IllegalArgumentException("Payee name is required");ContentValues v=new ContentValues();v.put("normalized",key);v.put("name",name.trim().replaceAll("\\s+"," "));v.put("category",category);getWritableDatabase().insertWithOnConflict("payee_rules",null,v,SQLiteDatabase.CONFLICT_REPLACE);}
     public void removeRule(String name){getWritableDatabase().delete("payee_rules","normalized=?",new String[]{PayeeParser.normalize(name)});}
@@ -246,8 +228,9 @@ public final class Store extends SQLiteOpenHelper {
         db.beginTransaction(); try {
             ContentValues seen=new ContentValues(); seen.put("fingerprint",key);
             if(db.insertWithOnConflict("processed",null,seen,SQLiteDatabase.CONFLICT_IGNORE)==-1) { db.setTransactionSuccessful(); return false; }
-            String account=KotakNotificationRules.account(body),payee=PayeeParser.normalize(values.getAsString("title"));if("sms transaction".equals(payee))payee="";
-            boolean kotak="Kotak".equals(values.getAsString("bank"));long id=kotak?statementEntry(db,"sms",values.getAsLong("amount"),values.getAsString("kind"),StatementRules.numbers(body),date):-1;if(id<0&&kotak)for(String number:StatementRules.numbers(body)){id=mailEntry(db,values.getAsString("kind"),number,values.getAsLong("amount"),"sms");if(id>=0)break;}if(id<0&&kotak)id=matchAlert(db,"sms","notification",values.getAsLong("amount"),values.getAsString("kind"),payee,account,date);if(id<0&&kotak)id=matchAlert(db,"sms","mail",values.getAsLong("amount"),values.getAsString("kind"),payee,account,date);boolean inserted=id<0;
+            String account=AlertMatchRules.account(body),payee=PayeeParser.normalize(values.getAsString("title"));if("sms transaction".equals(payee))payee="";
+            boolean kotak="Kotak".equals(values.getAsString("bank"));String from=values.getAsString("bank");long id=kotak||"IOB".equals(from)?statementEntry(db,"sms",from,values.getAsLong("amount"),values.getAsString("kind"),StatementRules.numbers(body),date):-1;if(id<0&&kotak)for(String number:StatementRules.numbers(body)){id=mailEntry(db,values.getAsString("kind"),number,values.getAsLong("amount"),"sms");if(id>=0)break;}/* "notification" rows are payments saved before notification reading was removed. */
+            if(id<0&&kotak)id=matchAlert(db,"sms","notification",values.getAsLong("amount"),values.getAsString("kind"),payee,account,date);if(id<0&&kotak)id=matchAlert(db,"sms","mail",values.getAsLong("amount"),values.getAsString("kind"),payee,account,date);boolean inserted=id<0;
             if(inserted)id=db.insertOrThrow("transactions",null,values);ContentValues link=new ContentValues();link.put("fingerprint",key);link.put("transaction_id",id);db.insertOrThrow("sms_links",null,link);linkAlert(db,"sms",key,id,account,payee);db.setTransactionSuccessful(); return inserted;
         } finally { db.endTransaction(); }
     }

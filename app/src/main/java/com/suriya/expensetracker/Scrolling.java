@@ -45,6 +45,7 @@ final class Scrolling {
 
     /** Pulling past an end stretches the page, ever harder, and it glides back when let go. */
     static void soften(ScrollView scroll){
+        scroll.setVerticalScrollBarEnabled(false);
         if(Settings.Global.getFloat(scroll.getContext().getContentResolver(),Settings.Global.ANIMATOR_DURATION_SCALE,1)==0)return;
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         final float[] last={0},pull={0};final boolean[] tracking={false};

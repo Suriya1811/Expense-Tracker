@@ -24,13 +24,15 @@ import java.util.*;
 final class TransactionSheet {
     private final int ACCENT;
     private final MainActivity a;private final Store store;
-    private String kind="Expense",category="Uncategorized",bank="";
+    private String kind="Expense",category="Uncategorized",bank="",note="",loan="";
     private boolean ruleTouched=false,settingRule=false;
     TransactionSheet(MainActivity activity,Store database){a=activity;store=database;ACCENT=Tones.accent(a.isLight());}
 
     void show(long id,Runnable onClosed){
-        long amount=0,date=System.currentTimeMillis();String name="";
-        if(id!=-1)try(Cursor c=store.getReadableDatabase().rawQuery("SELECT amount,kind,category,title,date,bank FROM transactions WHERE _id=?",new String[]{""+id})){if(!c.moveToFirst())return;amount=c.getLong(0);kind=c.getString(1);category=c.getString(2);name=c.getString(3);date=c.getLong(4);bank=c.getString(5)==null?"":c.getString(5);}
+        long amount=0,date=id<0?a.newEntryDate():System.currentTimeMillis();String name="";
+        if(id!=-1)try(Cursor c=store.getReadableDatabase().rawQuery("SELECT amount,kind,category,title,date,bank,note,loan FROM transactions WHERE _id=?",new String[]{""+id})){if(!c.moveToFirst())return;amount=c.getLong(0);kind=c.getString(1);category=c.getString(2);name=c.getString(3);date=c.getLong(4);bank=c.getString(5)==null?"":c.getString(5);note=c.getString(6);loan=c.getString(7);}
+        /* Banks report their own payments, so one typed by hand is usually cash. */
+        if(id<0)bank="Cash";
         final Calendar selected=Calendar.getInstance();selected.setTimeInMillis(date);
         final Dialog dialog=new Dialog(a);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
@@ -50,6 +52,9 @@ final class TransactionSheet {
         LinearLayout segments=new LinearLayout(a);segments.setBackground(Look.shape(a,a.isLight()?0x1f767680:0xff2c2c2e,100));segments.setPadding(a.dp(4),a.dp(4),a.dp(4),a.dp(4));TextView expense=segment("Expense"),income=segment("Income");segments.addView(expense,new LinearLayout.LayoutParams(0,a.dp(44),1));segments.addView(income,new LinearLayout.LayoutParams(0,a.dp(44),1));form.addView(segments);a.space(form,14);
 
         form.addView(a.formLabel("Payee or description"));EditText title=new EditText(a);title.setHint("e.g. MAAZI CAFE");title.setText(name);a.styleField(title);form.addView(title);a.space(form,14);
+
+        form.addView(a.formLabel("Note"));EditText memo=new EditText(a);memo.setHint("What was it for?");memo.setText(note);a.styleField(memo);form.addView(memo);a.space(form,8);
+        Switch lent=new Switch(a);lent.setTextSize(13);lent.setTextColor(a.isLight()?0xff171717:Color.WHITE);lent.setPadding(0,a.dp(6),0,a.dp(6));lent.setChecked("get".equals(loan)||"give".equals(loan));form.addView(lent,new LinearLayout.LayoutParams(-1,-2));a.space(form,14);
 
         LinearLayout categoryBlock=a.column();categoryBlock.addView(a.formLabel("Category"));HorizontalScrollView categoryScroll=new HorizontalScrollView(a);categoryScroll.setHorizontalScrollBarEnabled(false);LinearLayout chips=new LinearLayout(a);categoryScroll.addView(chips);categoryBlock.addView(categoryScroll);a.space(categoryBlock,8);
         Switch rule=new Switch(a);rule.setTextSize(13);rule.setTextColor(a.isLight()?0xff171717:Color.WHITE);rule.setPadding(0,a.dp(6),0,a.dp(6));categoryBlock.addView(rule,new LinearLayout.LayoutParams(-1,-2));a.space(categoryBlock,6);form.addView(categoryBlock);
@@ -71,6 +76,7 @@ final class TransactionSheet {
             boolean in="Income".equals(kind);int color=a.accentColor(in?0xff70dba8:0xffff858c);value.setTextColor(color);rupee.setTextColor(color);
             thumb(expense,!in,color);thumb(income,in,color);
             categoryBlock.setVisibility(in?View.GONE:View.VISIBLE);drawRule.run();
+            lent.setText(in?"I have to give this back":"I should get this back");
         };
         expense.setOnClickListener(v->{kind="Expense";drawKind.run();});income.setOnClickListener(v->{kind="Income";drawKind.run();});
 
@@ -85,7 +91,7 @@ final class TransactionSheet {
 
         final Runnable[] drawBanks={null};
         drawBanks[0]=()->{
-            banks.removeAllViews();ArrayList<String> saved=a.savedBankNames();if(!bank.isEmpty()&&!saved.contains(bank))saved.add(bank);
+            banks.removeAllViews();ArrayList<String> saved=a.savedBankNames();if(!saved.contains("Cash"))saved.add("Cash");if(!bank.isEmpty()&&!saved.contains(bank))saved.add(bank);
             for(String item:saved){boolean active=item.equals(bank);TextView c=chip(item);paint(c,active?ACCENT:0xff2c2c2e,active);c.setSelected(active);banks.addView(c,wrap());c.setOnClickListener(v->{bank=active?"":item;drawBanks[0].run();});}
             TextView add=chip("+ Add bank");banks.addView(add,wrap());add.setOnClickListener(v->askName("Add bank","Bank name",text->{for(String existing:a.savedBankNames())if(existing.equalsIgnoreCase(text)){bank=existing;drawBanks[0].run();return;}bank=text;drawBanks[0].run();}));
         };
@@ -103,7 +109,8 @@ final class TransactionSheet {
                 long paise=new BigDecimal(value.getText().toString().trim()).movePointRight(2).longValueExact();if(paise<=0||paise>=100000000000L)throw new NumberFormatException();
                 String payee=title.getText().toString().trim();if(payee.isEmpty())throw new NumberFormatException();
                 String chosen="Income".equals(kind)?"Uncategorized":category;
-                ContentValues cv=new ContentValues();cv.put("amount",paise);cv.put("kind",kind);cv.put("category",chosen);cv.put("title",payee);cv.put("date",selected.getTimeInMillis());cv.put("review",ReviewRules.needsReview(kind,chosen)?1:0);cv.put("bank",bank);
+                ContentValues cv=new ContentValues();cv.put("amount",paise);cv.put("kind",kind);cv.put("category",chosen);cv.put("title",payee);cv.put("date",selected.getTimeInMillis());cv.put("review",ReviewRules.needsReview(kind,chosen)?1:0);cv.put("bank",bank);cv.put("note",memo.getText().toString().trim());
+                cv.put("loan",lent.isChecked()?("Income".equals(kind)?"give":"get"):"done".equals(loan)?"done":"");
                 SQLiteDatabase db=store.getWritableDatabase();if(id<0)db.insertOrThrow("transactions",null,cv);else db.update("transactions",cv,"_id=?",new String[]{""+id});
                 if(rule.getVisibility()==View.VISIBLE&&"Expense".equals(kind)){if(rule.isChecked())store.saveRule(payee,chosen);else if(ruleTouched&&chosen.equals(store.categoryFor(payee)))store.removeRule(payee);}
                 dialog.dismiss();a.refresh();
@@ -120,7 +127,9 @@ final class TransactionSheet {
     private ArrayList<String> categoryNames(){
         LinkedHashSet<String> names=new LinkedHashSet<>();names.add("Uncategorized");
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT category FROM transactions WHERE kind='Expense' AND category!='' GROUP BY category ORDER BY COUNT(*) DESC",null)){while(c.moveToNext())names.add(c.getString(0));}
-        Collections.addAll(names,a.categories);return new ArrayList<>(names);
+        Collections.addAll(names,a.categoryList());
+        /* A name typed for one payment stays on that payment; it is not offered again. */
+        names.retainAll(Arrays.asList(a.categoryList()));return new ArrayList<>(names);
     }
     private static void moveTo(Calendar selected,int daysFromToday){Calendar day=Calendar.getInstance();day.add(Calendar.DAY_OF_MONTH,daysFromToday);selected.set(day.get(Calendar.YEAR),day.get(Calendar.MONTH),day.get(Calendar.DAY_OF_MONTH));}
     private TextView segment(String label){TextView t=chip(label);t.setTextSize(14);return t;}

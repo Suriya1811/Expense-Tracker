@@ -20,7 +20,7 @@ final class SalaryPage {
     private void months(boolean isStart){
         String start=settings.start();TreeSet<String> found=new TreeSet<>(Collections.reverseOrder());
         try(Cursor c=store.getReadableDatabase().rawQuery("SELECT date FROM transactions WHERE kind='Income'",null)){while(c.moveToNext()){String period=new SimpleDateFormat("yyyy-MM",Locale.US).format(new Date(c.getLong(0)));if(isStart||start==null||period.compareTo(start)>=0)found.add(period);}}
-        if(found.isEmpty()){none("Import or add the salary credit to Tracker first, then select it here.");return;}
+        if(found.isEmpty()){none("Import or add the salary credit to Transaction first, then select it here.");return;}
         ArrayList<String> periods=new ArrayList<>(found);String[] labels=new String[periods.size()];for(int i=0;i<labels.length;i++)labels[i]=name(periods.get(i));
         a.aShowChoice(isStart?"Salary starts from":"Which month?",labels,-1,which->pick(periods.get(which),isStart));
     }

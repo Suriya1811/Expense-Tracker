@@ -14,6 +14,8 @@ public class SpendingCalendarRulesTest {
   check(SpendingCalendarRules.includeDebit("Expense","Food","Kotak",100,0,"food","Kotak",100L,200),"inclusive start");
   check(!SpendingCalendarRules.includeDebit("Expense","Food","Kotak",200,0,null,null,100L,200),"exclusive end");
   check("₹22.50".equals(SpendingCalendarRules.amount(2250)),"paise");check("₹13k".equals(SpendingCalendarRules.amount(1300000)),"thousands");
+ check("1,06,735.51".equals(SpendingCalendarRules.indian(10673551)),"lakh grouping");check("999.05".equals(SpendingCalendarRules.indian(99905)),"under a thousand");check("1,23,45,678.00".equals(SpendingCalendarRules.indian(1234567800)),"crore grouping");check("-5.50".equals(SpendingCalendarRules.indian(-550)),"negative");
+  check("1,06,736".equals(SpendingCalendarRules.whole(10673551)),"whole rupees");check("0".equals(SpendingCalendarRules.whole(0)),"zero");
   System.out.println("Spending calendar checks passed");
  }
 }

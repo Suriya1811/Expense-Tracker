@@ -10,13 +10,15 @@ import java.util.regex.Pattern;
 /** Reads the text of a Kotak account statement and decides which rows are already recorded. */
 final class StatementRules {
     static final class Row {
-        int serial; long date, amount, balance; String kind, title;
+        int serial; long date, amount, balance; String kind, title, bank="Kotak";
         final List<String> numbers=new ArrayList<>();
         /** Identity of this statement line, stable across overlapping statements. */
-        String rowKey(){return "row:"+new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date(date))+"|"+amount+"|"+kind+"|"+balance;}
+        String rowKey(){return rowKey(0);}
+        /** The key this line would have if it were dated some days earlier or later. */
+        String rowKey(int shift){Calendar c=Calendar.getInstance();c.setTimeInMillis(date);c.add(Calendar.DAY_OF_MONTH,shift);return "row:"+("Kotak".equals(bank)?"":bank+":")+new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(c.getTime())+"|"+amount+"|"+kind+"|"+balance;}
         List<String> keys(){List<String> keys=new ArrayList<>();keys.add(rowKey());for(String n:numbers)keys.add(refKey(kind,n));return keys;}
     }
-    static final class Statement {final List<Row> rows=new ArrayList<>();long from,to;}
+    static final class Statement {final List<Row> rows=new ArrayList<>();long from,to;String bank="Kotak";}
 
     private static final Pattern START=Pattern.compile("^(\\d{1,6})\\s+(\\d{1,2}\\s+[A-Z][a-z]{2}\\s+\\d{4})\\s+(.*)$");
     private static final Pattern END=Pattern.compile("(-?[\\d,]+\\.\\d{2})\\s+(-?[\\d,]+\\.\\d{2})$");
@@ -71,6 +73,12 @@ final class StatementRules {
         String rest=plain.substring(0,plain.length()-printed.length()).trim();
         Row r=new Row();r.serial=serial;r.date=day(date);r.amount=amount;r.kind=change>0?"Income":"Expense";
         int cut=rest.lastIndexOf(' ');String description=cut<0?rest:rest.substring(0,cut),reference=cut<0?"":rest.substring(cut+1);
+        describe(r,description,reference);
+        return r;
+    }
+
+    /** Payee name and payment numbers, the same for PDF and CSV rows. */
+    static void describe(Row r,String description,String reference){
         String title=description;
         if(description.startsWith("UPI/")){
             String[] parts=description.split("/");if(parts.length>1&&!parts[1].trim().isEmpty())title=parts[1];
@@ -79,7 +87,6 @@ final class StatementRules {
         for(String n:numbers(reference))if(!r.numbers.contains(n))r.numbers.add(n);
         r.title=title.trim().isEmpty()?"Bank transaction":title.trim();
         if(r.title.length()>80)r.title=r.title.substring(0,80);
-        return r;
     }
 
     /** A transaction already in the app. */
@@ -98,11 +105,18 @@ final class StatementRules {
      * knownKeys maps statement keys saved by earlier imports to their transaction.
      */
     static List<Match> match(List<Row> rows,List<Entry> entries,Map<String,Long> knownKeys){
-        List<Match> out=new ArrayList<>();Set<Long> used=new HashSet<>(knownKeys.values());
+        List<Match> out=new ArrayList<>();Set<Long> used=new HashSet<>(knownKeys.values());String bank=rows.isEmpty()?"Kotak":rows.get(0).bank;
         for(Row row:rows){Match m=new Match(row);if(knownKeys.containsKey(row.rowKey()))m.state=State.IMPORTED_BEFORE;out.add(m);}
+        /* The PDF can date a payment made around midnight a day earlier than the CSV. Exact keys are
+           claimed first, so a neighbouring key can stand for one row only. */
+        Set<String> claimed=new HashSet<>();for(Match m:out)if(m.state==State.IMPORTED_BEFORE)claimed.add(m.row.rowKey());
+        for(Match m:out){
+            if(m.state!=State.NEW)continue;
+            for(int shift:new int[]{-1,1}){String key=m.row.rowKey(shift);if(knownKeys.containsKey(key)&&claimed.add(key)){m.state=State.IMPORTED_BEFORE;break;}}
+        }
         for(State pass:new State[]{State.SAME_REFERENCE,State.SAME_DAY,State.NEARBY_DAY}){
             Map<String,List<Entry>> byValue=new HashMap<>();
-            for(Entry e:entries){if(used.contains(e.id)||!(e.bank.isEmpty()||e.bank.equals("Kotak")))continue;String k=e.kind+"|"+e.amount;if(!byValue.containsKey(k))byValue.put(k,new ArrayList<>());byValue.get(k).add(e);}
+            for(Entry e:entries){if(used.contains(e.id)||!(e.bank.isEmpty()||e.bank.equals(bank)))continue;String k=e.kind+"|"+e.amount;if(!byValue.containsKey(k))byValue.put(k,new ArrayList<>());byValue.get(k).add(e);}
             for(Match m:out){
                 if(m.state!=State.NEW)continue;List<Entry> candidates=byValue.get(m.row.kind+"|"+m.row.amount);if(candidates==null)continue;
                 for(Entry e:candidates){
